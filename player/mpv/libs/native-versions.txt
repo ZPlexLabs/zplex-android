@@ -1,0 +1,31 @@
+project zechs.mpv
+build build-15.1
+commit 9db49b53e552678c4fdf68d7a9817fc7e3739978
+mode pinned
+ndk 30.0.16248370
+minSdk 31
+compileSdk 36
+buildTools 36.0.0
+abis armeabi-v7a arm64-v8a x86 x86_64
+dependency mpv-android 2353421a5139 2353421a51399e751780e90ef594dd72f781ef26 https://github.com/mpv-android/mpv-android
+dependency curl 8.23.0 archive
+dependency dav1d 1.5.5 6c7bee685677fd997a431302be4fea8ea4017606 https://github.com/videolan/dav1d
+dependency ffmpeg n9.1 74e4393595cf2b5857f0da925c4e0dd74ea306e5 https://github.com/FFmpeg/FFmpeg
+dependency fontconfig 2.18.4 archive
+dependency freetype2 VER-2-15-0 37515cf56ba3349656049edbed89ffc6f6466f2d https://gitlab.freedesktop.org/freetype/freetype.git
+submodule freetype2  395ccad2c1e0daae535c4d20bb0a3f2424648e17 subprojects/dlg (v0.2.2-50-g395ccad)
+dependency fribidi 1.0.18 archive
+dependency harfbuzz 15.2.0 archive
+dependency libass 0.17.5 4a05d8127f525943ebf45fdc6497c9e665947f0d https://github.com/libass/libass
+dependency libplacebo v7.387.0 275f7dea27924cdd34ab2e6c20e448b6bc4fab65 https://github.com/haasn/libplacebo
+submodule libplacebo  74d8a6cb930c68ef617b202c3ff3c59d919e086b 3rdparty/Vulkan-Headers (74d8a6c)
+submodule libplacebo  97b54ca9e75f5303507699d27c6b4f4efe4641a1 3rdparty/fast_float (97b54ca)
+submodule libplacebo  73db193f853e2ee079bf3ca8a64aa2eaf6459043 3rdparty/glad (73db193)
+submodule libplacebo  15206881c006c79667fe5154fe80c01c65410679 3rdparty/jinja (1520688)
+submodule libplacebo  297fc8e356e6836a62087949245d09a28e9f1b13 3rdparty/markupsafe (297fc8e)
+submodule libplacebo  242f35efa067a46c595645eeda7b1771ea1f83b1 demos/3rdparty/nuklear (242f35e)
+dependency libxml2 2.15.4 archive
+dependency lua 5.2.4 archive
+dependency mbedtls 3.6.8 archive
+dependency mpv v0.42.0 b0841e8c4d156b8403dc1876c4cbd9011eb583f3 https://github.com/mpv-player/mpv
+dependency unibreak 8.0.1 archive

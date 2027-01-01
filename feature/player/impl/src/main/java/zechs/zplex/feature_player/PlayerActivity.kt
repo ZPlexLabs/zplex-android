@@ -6,9 +6,7 @@ import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
 import android.util.Rational
-import android.view.LayoutInflater
 import android.view.WindowManager
-import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -25,21 +23,24 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import zechs.mpv.MPVLib
-import zechs.mpv.MPVLib.mpvEventId.MPV_EVENT_END_FILE
-import zechs.mpv.MPVLib.mpvEventId.MPV_EVENT_FILE_LOADED
-import zechs.mpv.MPVLib.mpvEventId.MPV_EVENT_PLAYBACK_RESTART
-import zechs.mpv.MPVView
-import zechs.mpv.utils.Utils
 import zechs.zplex.common.player.PlayerArgs
+import zechs.zplex.common.player.PlayerEngine
+import zechs.zplex.common.player.PlayerEngineFactory
+import zechs.zplex.common.player.PlayerEngineObserver
 import zechs.zplex.common.player.PlayerItem
+import zechs.zplex.common.player.PlayerTrack
+import zechs.zplex.common.player.PlayerTrackType
+import javax.inject.Inject
 
 @AndroidEntryPoint
-class PlayerActivity : ComponentActivity(), MPVLib.EventObserver {
+class PlayerActivity : ComponentActivity(), PlayerEngineObserver {
 
     private val viewModel by viewModels<PlayerViewModel>()
 
-    private lateinit var player: MPVView
+    @Inject
+    lateinit var playerEngineFactory: PlayerEngineFactory
+
+    private lateinit var player: PlayerEngine
     private var playerReady = false
 
     private lateinit var args: PlayerArgs
@@ -74,7 +75,6 @@ class PlayerActivity : ComponentActivity(), MPVLib.EventObserver {
         currentIndex = parsed.startIndex.coerceIn(0, parsed.items.lastIndex)
 
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        Utils.copyAssets(this)
 
         setContent {
             val state by hudState
@@ -82,14 +82,12 @@ class PlayerActivity : ComponentActivity(), MPVLib.EventObserver {
                 AndroidView(
                     modifier = Modifier.fillMaxSize(),
                     factory = { ctx ->
-                        val view = LayoutInflater.from(ctx)
-                            .inflate(R.layout.view_mpv, null) as FrameLayout
-                        player = view.findViewById(R.id.player)
-                        player.initialize(filesDir.path, cacheDir.path)
+                        player = playerEngineFactory.create(ctx)
+                        player.initialize()
                         player.addObserver(this@PlayerActivity)
                         playerReady = true
                         loadItem(currentIndex, resume = true)
-                        view
+                        player.playerView
                     }
                 )
                 PlayerOverlay(state, buildActions())
@@ -128,21 +126,21 @@ class PlayerActivity : ComponentActivity(), MPVLib.EventObserver {
         lifecycleScope.launch {
             when (val result = viewModel.resolveStream(item.fileId)) {
                 is StreamResult.Ready -> {
-                    if (!result.isLocal) {
-                        MPVLib.setOptionString(
-                            "http-header-fields",
-                            "authorization: Bearer ${result.grant}"
+                    val startPositionSeconds =
+                        if (resume) args.startPositionMs / 1000 else 0L
+                    if (!player.play(
+                            url = result.url,
+                            grant = result.grant.takeUnless { result.isLocal },
+                            resumePositionSeconds = startPositionSeconds
                         )
+                    ) {
+                        setHud {
+                            copy(
+                                isBuffering = false,
+                                error = "Could not configure playback."
+                            )
+                        }
                     }
-                    if (resume && args.startPositionMs > 0) {
-                        MPVLib.setOptionString("start", (args.startPositionMs / 1000).toString())
-                    } else {
-                        MPVLib.setOptionString("start", "0")
-                    }
-                    if (player.vo != null && player.vo!!) {
-                        MPVLib.command(arrayOf("loadfile", result.url))
-                    }
-                    player.play(result.url)
                 }
 
                 is StreamResult.Failed -> setHud { copy(isBuffering = false, error = result.message) }
@@ -153,16 +151,16 @@ class PlayerActivity : ComponentActivity(), MPVLib.EventObserver {
     private fun buildActions() = PlayerActions(
         onToggleControls = { setHud { copy(controlsVisible = !controlsVisible) } },
         onPlayPause = { if (playerReady) player.cyclePause() },
-        onSeekTo = { sec -> if (playerReady) player.timePos = sec },
+        onSeekTo = { sec -> if (playerReady) player.seekTo(sec) },
         onSeekBy = { delta ->
             if (playerReady) {
-                val pos = (player.timePos ?: 0) + delta
-                player.timePos = pos.coerceIn(0, durationSec)
+                val pos = (player.timePositionSeconds ?: 0) + delta
+                player.seekTo(pos.coerceIn(0, durationSec))
                 showIndicator { copy(seekPreviewSec = pos.coerceIn(0, durationSec)) }
             }
         },
         onSelectSpeed = { speed ->
-            MPVLib.setPropertyDouble("speed", speed)
+            player.setSpeed(speed)
             setHud { copy(speed = speed) }
         },
         onSelectAudio = { id -> selectTrack(audio = true, id = id) },
@@ -183,7 +181,10 @@ class PlayerActivity : ComponentActivity(), MPVLib.EventObserver {
 
     private fun selectTrack(audio: Boolean, id: Int) {
         if (!playerReady) return
-        if (audio) player.aid = id else player.sid = id
+        player.selectTrack(
+            type = if (audio) PlayerTrackType.AUDIO else PlayerTrackType.SUBTITLE,
+            id = id
+        )
         val tracks = readTracks()
         setHud { copy(audioTracks = tracks.first, subTracks = tracks.second) }
         val item = currentItem
@@ -201,26 +202,24 @@ class PlayerActivity : ComponentActivity(), MPVLib.EventObserver {
     }
 
     private fun readTracks(): Pair<List<TrackOption>, List<TrackOption>> {
-        val audio = mutableListOf<TrackOption>()
-        val sub = mutableListOf(TrackOption(-1, "Off", null, player.sid == -1))
-        val count = MPVLib.getPropertyInt("track-list/count") ?: 0
-        for (i in 0 until count) {
-            val type = MPVLib.getPropertyString("track-list/$i/type") ?: continue
-            if (type != "audio" && type != "sub") continue
-            val mpvId = MPVLib.getPropertyInt("track-list/$i/id") ?: continue
-            val lang = MPVLib.getPropertyString("track-list/$i/lang")
-            val title = MPVLib.getPropertyString("track-list/$i/title")
-            val name = listOfNotNull(title, lang).joinToString(" · ").ifEmpty { "Track $mpvId" }
-            val option = TrackOption(
-                id = mpvId,
-                name = name,
-                lang = lang,
-                selected = if (type == "audio") player.aid == mpvId else player.sid == mpvId
-            )
-            if (type == "audio") audio.add(option) else sub.add(option)
-        }
+        val tracks = player.tracks()
+        val audio = tracks
+            .filter { it.type == PlayerTrackType.AUDIO }
+            .map { it.toOption() }
+        val subtitleTracks = tracks.filter { it.type == PlayerTrackType.SUBTITLE }
+        val sub = mutableListOf(
+            TrackOption(-1, "Off", null, subtitleTracks.none { it.selected })
+        )
+        sub += subtitleTracks.map { it.toOption() }
         return audio to sub
     }
+
+    private fun PlayerTrack.toOption() = TrackOption(
+        id = id,
+        name = listOfNotNull(title, language).joinToString(" · ").ifEmpty { "Track $id" },
+        lang = language,
+        selected = selected
+    )
 
     private fun applyTrackPrefs() {
         val item = currentItem
@@ -229,8 +228,16 @@ class PlayerActivity : ComponentActivity(), MPVLib.EventObserver {
             val prefAudio = viewModel.preferredAudioLang(item.tmdbId)
             val prefSub = viewModel.preferredSubLang(item.tmdbId)
             val (audio, sub) = readTracks()
-            prefAudio?.let { lang -> audio.firstOrNull { it.lang == lang }?.let { player.aid = it.id } }
-            prefSub?.let { lang -> sub.firstOrNull { it.lang == lang }?.let { player.sid = it.id } }
+            prefAudio?.let { lang ->
+                audio.firstOrNull { it.lang == lang }?.let {
+                    player.selectTrack(PlayerTrackType.AUDIO, it.id)
+                }
+            }
+            prefSub?.let { lang ->
+                sub.firstOrNull { it.lang == lang }?.let {
+                    player.selectTrack(PlayerTrackType.SUBTITLE, it.id)
+                }
+            }
             val refreshed = readTracks()
             setHud { copy(audioTracks = refreshed.first, subTracks = refreshed.second) }
         }
@@ -273,7 +280,7 @@ class PlayerActivity : ComponentActivity(), MPVLib.EventObserver {
 
     private fun pipParams(): PictureInPictureParams {
         val builder = PictureInPictureParams.Builder()
-        val aspect = player.getVideoAspect()
+        val aspect = player.videoAspectRatio
         if (aspect != null && aspect > 0.0) {
             val num = (aspect * 1000).toInt().coerceIn(100, 23900)
             builder.setAspectRatio(Rational(num, 1000))
@@ -291,65 +298,54 @@ class PlayerActivity : ComponentActivity(), MPVLib.EventObserver {
         setHud { copy(inPip = isInPictureInPictureMode) }
     }
 
-    // ---- MPV events ----
+    // ---- Player engine events ----
 
-    override fun eventProperty(property: String) {
-        if (property == "track-list") runOnUiThread {
-            val (audio, sub) = readTracks()
-            setHud { copy(audioTracks = audio, subTracks = sub) }
+    override fun onTracksChanged() = runOnUiThread {
+        val (audio, sub) = readTracks()
+        setHud { copy(audioTracks = audio, subTracks = sub) }
+    }
+
+    override fun onTimePositionChanged(seconds: Long) = runOnUiThread {
+        setHud { copy(positionSec = seconds.toInt()) }
+        maybeMarkPlayed(seconds.toInt())
+    }
+
+    override fun onDurationChanged(seconds: Long) = runOnUiThread {
+        durationSec = seconds.toInt()
+        setHud { copy(durationSec = seconds.toInt()) }
+    }
+
+    override fun onPauseChanged(paused: Boolean) = runOnUiThread {
+        setHud { copy(isPlaying = !paused) }
+        if (paused) sendProgress() else startHeartbeat()
+    }
+
+    override fun onBufferedSecondsChanged(seconds: Long) = runOnUiThread {
+        setHud { copy(bufferedSec = seconds.toInt()) }
+    }
+
+    override fun onFileLoaded() = applyTrackPrefs()
+
+    override fun onPlaybackRestart() {
+        reachedRestart = true
+        setHud { copy(isBuffering = false) }
+        startHeartbeat()
+    }
+
+    override fun onPlaybackEnded() {
+        if (!reachedRestart) {
+            setHud {
+                copy(
+                    isBuffering = false,
+                    error = "This file's format isn't supported on this device."
+                )
+            }
+        } else {
+            handlePlaybackEnded()
         }
     }
 
-    override fun eventProperty(property: String, value: Long) = runOnUiThread {
-        when (property) {
-            "time-pos" -> {
-                setHud { copy(positionSec = value.toInt()) }
-                maybeMarkPlayed(value.toInt())
-            }
-            "duration" -> { durationSec = value.toInt(); setHud { copy(durationSec = value.toInt()) } }
-            "demuxer-cache-time" -> setHud { copy(bufferedSec = value.toInt()) }
-        }
-    }
-
-    override fun eventProperty(property: String, value: Boolean) = runOnUiThread {
-        if (property == "pause") {
-            setHud { copy(isPlaying = !value) }
-            if (value) sendProgress() else startHeartbeat()
-        }
-    }
-
-    override fun eventProperty(property: String, value: String) {}
-
-    override fun eventProperty(property: String, value: Double) {}
-
-    override fun event(eventId: Int) = runOnUiThread {
-        when (eventId) {
-            MPV_EVENT_FILE_LOADED -> {
-                applyTrackPrefs()
-            }
-
-            MPV_EVENT_PLAYBACK_RESTART -> {
-                reachedRestart = true
-                setHud { copy(isBuffering = false) }
-                startHeartbeat()
-            }
-
-            MPV_EVENT_END_FILE -> {
-                if (!reachedRestart) {
-                    setHud {
-                        copy(
-                            isBuffering = false,
-                            error = "This file's format isn't supported on this device."
-                        )
-                    }
-                } else {
-                    onPlaybackEnded()
-                }
-            }
-        }
-    }
-
-    private fun onPlaybackEnded() {
+    private fun handlePlaybackEnded() {
         markPlayedNow()
         sendProgress()
         heartbeatJob?.cancel()
@@ -373,7 +369,7 @@ class PlayerActivity : ComponentActivity(), MPVLib.EventObserver {
     private fun sendProgress() {
         if (!playerReady || durationSec <= 0) return
         val item = currentItem
-        val pos = (player.timePos ?: return).toLong() * 1000
+        val pos = (player.timePositionSeconds ?: return).toLong() * 1000
         val dur = durationSec.toLong() * 1000
         lifecycleScope.launch { viewModel.updateProgress(item, pos, dur) }
     }
