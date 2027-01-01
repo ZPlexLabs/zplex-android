@@ -70,17 +70,22 @@ extensions.configure<ApplicationExtension> {
 
 dependencies {
     // --- Local Modules ---
-    implementation(project(":common"))
-    implementation(project(":feature-auth"))
-    implementation(project(":feature-home"))
-    implementation(project(":feature-movies"))
-    implementation(project(":feature-shows"))
-    implementation(project(":feature-downloads"))
-    implementation(project(":feature-player"))
-    implementation(project(":feature-search"))
-    implementation(project(":feature-settings"))
-    implementation(project(":feature-admin"))
-    implementation(project(":zplex-api"))
+    implementation(project(":core:datastore"))
+    implementation(project(":core:designsystem"))
+    implementation(project(":core:download"))
+    implementation(project(":core:model"))
+    implementation(project(":core:network"))
+    implementation(project(":core:player"))
+    implementation(project(":core:ui"))
+    implementation(project(":feature:account:impl"))
+    implementation(project(":feature:admin:impl"))
+    implementation(project(":feature:detail:impl"))
+    implementation(project(":feature:home:impl"))
+    implementation(project(":feature:library:impl"))
+    implementation(project(":feature:offline:impl"))
+    implementation(project(":feature:player:impl"))
+    implementation(project(":feature:search:impl"))
+    implementation(project(":feature:settings:impl"))
 
     // Media Session
     implementation(libs.androidx.media)
