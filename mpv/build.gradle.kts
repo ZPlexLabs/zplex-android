@@ -21,7 +21,10 @@ android {
 
     sourceSets {
         getByName("main") {
-            jniLibs.setSrcDirs(listOf("src/main/libs"))
+            jniLibs.directories.apply {
+                remove("src/main/jniLibs")
+                add("src/main/libs")
+            }
         }
     }
 }
