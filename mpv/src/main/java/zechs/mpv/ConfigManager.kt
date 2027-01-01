@@ -45,7 +45,7 @@ class ConfigManager(context: Context) {
             ConfigKeys.DEFAULT_AUDIO_LANG.name,
             Locale.ENGLISH.isO3Language
         )!!
-        val defaultAudioLang = Locale(langString)
+        val defaultAudioLang = Locale.forLanguageTag(langString)
         Log.d(TAG, "Retrieved default audio language: $defaultAudioLang")
         return defaultAudioLang
     }
@@ -62,9 +62,9 @@ class ConfigManager(context: Context) {
             ConfigKeys.DEFAULT_SUBTITLE_LANG.name,
             Locale.ENGLISH.isO3Language
         )!!
-        val defaultSubtitleLang = Locale(langString)
+        val defaultSubtitleLang = Locale.forLanguageTag(langString)
         Log.d(TAG, "Retrieved default subtitle language: $defaultSubtitleLang")
         return defaultSubtitleLang
     }
 
-}
+}

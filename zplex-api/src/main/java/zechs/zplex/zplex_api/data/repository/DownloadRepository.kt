@@ -22,7 +22,7 @@ import javax.inject.Singleton
 class DownloadRepository @Inject constructor(
     private val downloadDao: DownloadDao,
     private val workManager: WorkManager,
-    @ApplicationContext private val context: Context
+    @param:ApplicationContext private val context: Context
 ) {
 
     fun observeDownloads(): Flow<List<DownloadEntity>> = downloadDao.observeAll()

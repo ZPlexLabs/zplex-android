@@ -26,7 +26,7 @@ class AccountViewModel @Inject constructor(
     private val sessionStorage: SessionStorage,
     private val configStorage: ConfigStorage,
     private val themePrefsStore: ThemePrefsStore,
-    @ApplicationContext private val context: Context
+    @param:ApplicationContext private val context: Context
 ) : MviViewModel<AccountState, AccountAction, AccountEvent>(AccountState()) {
 
     init {
