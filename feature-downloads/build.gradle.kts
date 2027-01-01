@@ -1,20 +1,11 @@
 plugins {
-    id("com.android.library")
+    id("zplex.android.library")
     id("com.google.devtools.ksp")
-    id("org.jetbrains.kotlin.plugin.compose")
+    id("zplex.compose")
 }
 
 android {
     namespace = "zechs.zplex.feature_downloads"
-    compileSdk {
-        version = release(36)
-    }
-
-    defaultConfig {
-        minSdk = 31
-
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-    }
 
     buildTypes {
         release {
@@ -22,11 +13,6 @@ android {
             consumerProguardFiles("consumer-rules.pro")
         }
     }
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
-
     buildFeatures {
         buildConfig = true
         compose = true
@@ -37,32 +23,25 @@ dependencies {
     implementation(project(":zplex-api"))
     implementation(project(":common"))
 
-    val lifecycleVersion = "2.10.0"
-    val hiltVersion = "2.60.1"
-    val hiltNavComposeVersion = "1.2.0"
-    val navigationVersion = "2.9.7"
-    val composeBomVersion = "2025.08.01"
-    val coroutinesVersion = "1.11.0"
-
     // --- Dependency Injection (Hilt) ---
-    implementation("com.google.dagger:hilt-android:$hiltVersion")
-    ksp("com.google.dagger:hilt-compiler:$hiltVersion")
-    implementation("androidx.hilt:hilt-navigation-compose:$hiltNavComposeVersion")
+    implementation(libs.hilt.android)
+    ksp(libs.hilt.compiler)
+    implementation(libs.androidx.hilt.navigation.compose)
 
     // --- Compose ---
-    implementation(platform("androidx.compose:compose-bom:$composeBomVersion"))
-    implementation("androidx.compose.animation:animation")
-    implementation("androidx.compose.foundation:foundation")
-    implementation("androidx.compose.material3:material3")
-    implementation("androidx.compose.material:material-icons-extended")
-    implementation("androidx.compose.ui:ui")
-    implementation("androidx.compose.ui:ui-tooling-preview")
-    debugImplementation("androidx.compose.ui:ui-tooling")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:$lifecycleVersion")
-    implementation("androidx.lifecycle:lifecycle-runtime-compose:$lifecycleVersion")
-    implementation("androidx.navigation:navigation-compose:$navigationVersion")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:$coroutinesVersion")
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.animation)
+    implementation(libs.compose.foundation)
+    implementation(libs.compose.material3.core)
+    implementation(libs.compose.material.icons.extended)
+    implementation(libs.compose.ui.core)
+    implementation(libs.compose.ui.tooling.preview)
+    debugImplementation(libs.compose.ui.tooling.debug)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.navigation.compose)
+    implementation(libs.coroutines.android)
 
-    implementation("androidx.core:core-ktx:1.18.0")
-    implementation("androidx.appcompat:appcompat:1.8.0")
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.appcompat)
 }

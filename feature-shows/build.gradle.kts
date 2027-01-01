@@ -1,19 +1,10 @@
 plugins {
-    id("com.android.library")
+    id("zplex.android.library")
     id("com.google.devtools.ksp")
 }
 
 android {
     namespace = "zechs.zplex.feature_shows"
-    compileSdk {
-        version = release(36)
-    }
-
-    defaultConfig {
-        minSdk = 31
-
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-    }
 
     buildTypes {
         release {
@@ -21,11 +12,6 @@ android {
             consumerProguardFiles("consumer-rules.pro")
         }
     }
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
-
     buildFeatures {
         viewBinding = true
         buildConfig = true
@@ -35,25 +21,21 @@ android {
 
 dependencies {
     implementation(project(":zplex-api"))
-    implementation("androidx.legacy:legacy-support-v4:1.0.0")
-    implementation("androidx.lifecycle:lifecycle-livedata-ktx:2.10.0")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.10.0")
-    implementation("androidx.fragment:fragment-ktx:1.8.9")
-
-    val lifecycleVersion = "2.10.0"
-    val hiltVersion = "2.60.1"
-    val navigationVersion = "2.9.7"
+    implementation(libs.androidx.legacy.support.v4)
+    implementation(libs.androidx.lifecycle.livedata.ktx)
+    implementation(libs.androidx.lifecycle.viewmodel.ktx)
+    implementation(libs.androidx.fragment.ktx)
 
     // --- Dependency Injection (Hilt) ---
-    implementation("com.google.dagger:hilt-android:$hiltVersion")
-    ksp("com.google.dagger:hilt-compiler:$hiltVersion")
+    implementation(libs.hilt.android)
+    ksp(libs.hilt.compiler)
 
     // --- Lifecycle & Navigation ---
-    implementation("androidx.lifecycle:lifecycle-service:${lifecycleVersion}")
-    implementation("androidx.navigation:navigation-fragment-ktx:${navigationVersion}")
+    implementation(libs.androidx.lifecycle.service)
+    implementation(libs.androidx.navigation.fragment.ktx)
 
-    implementation("androidx.core:core-ktx:1.18.0")
-    implementation("androidx.appcompat:appcompat:1.8.0")
-    implementation("com.google.android.material:material:1.14.0")
-    testImplementation("junit:junit:4.13.2")
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.appcompat)
+    implementation(libs.androidx.material)
+    testImplementation(libs.junit)
 }

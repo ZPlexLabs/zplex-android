@@ -2,10 +2,10 @@ import com.android.build.api.dsl.ApplicationExtension
 
 plugins {
     id("com.android.application")
-    id("com.google.dagger.hilt.android")
+    id("zplex.hilt")
     id("androidx.navigation.safeargs.kotlin")
     id("com.google.devtools.ksp")
-    id("org.jetbrains.kotlin.plugin.compose")
+    id("zplex.compose")
 }
 
 extensions.configure<ApplicationExtension> {
@@ -65,7 +65,6 @@ extensions.configure<ApplicationExtension> {
 }
 
 dependencies {
-
     // --- Local Modules ---
     implementation(project(":common"))
     implementation(project(":feature-auth"))
@@ -79,94 +78,70 @@ dependencies {
     implementation(project(":feature-admin"))
     implementation(project(":zplex-api"))
 
-    // --- Version Variables ---
-    val appCompatVersion = "1.8.0"
-    val coilVersion = "2.7.0"
-    val constraintLayoutVersion = "2.2.2"
-    val coroutinesVersion = "1.11.0"
-    val datastoreVersion = "1.2.1"
-    val espressoVersion = "3.7.0"
-    val gsonVersion = "2.14.0"
-    val hiltVersion = "2.60.1"
-    val junitVersion = "4.13.2"
-    val kotlinCoreVersion = "1.18.0"
-    val androidXActivity = "1.13.0"
-    val lifecycleVersion = "2.10.0"
-    val materialVersion = "1.14.0"
-    val moshiVersion = "1.15.2"
-    val navigationVersion = "2.9.7"
-    val okhttpVersion = "5.4.0"
-    val retrofitVersion = "3.0.0"
-    val roomVersion = "2.8.4"
-    val testExtJunitVersion = "1.3.0"
-    val workVersion = "2.11.2"
-    val mediaVersion = "1.8.0"
-    val composeBomVersion = "2025.08.01"
-
     // Media Session
-    implementation("androidx.media:media:$mediaVersion")
+    implementation(libs.androidx.media)
 
     // --- AndroidX Core ---
-    implementation("androidx.core:core-ktx:$kotlinCoreVersion")
-    implementation("androidx.appcompat:appcompat:$appCompatVersion")
-    implementation("androidx.constraintlayout:constraintlayout:$constraintLayoutVersion")
-    implementation("com.google.android.material:material:$materialVersion")
-    implementation("androidx.activity:activity-ktx:$androidXActivity")
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.appcompat)
+    implementation(libs.androidx.constraintlayout)
+    implementation(libs.androidx.material)
+    implementation(libs.androidx.activity.ktx)
 
     // --- Kotlin Coroutines ---
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:$coroutinesVersion")
+    implementation(libs.coroutines.android)
 
     // --- Dependency Injection (Hilt) ---
-    implementation("com.google.dagger:hilt-android:$hiltVersion")
-    ksp("com.google.dagger:hilt-compiler:$hiltVersion")
+    implementation(libs.hilt.android)
+    ksp(libs.hilt.compiler)
 
     // --- Networking ---
-    implementation(platform("com.squareup.okhttp3:okhttp-bom:$okhttpVersion"))
-    implementation("com.squareup.okhttp3:okhttp")
-    implementation("com.squareup.okhttp3:logging-interceptor")
-    implementation("com.squareup.okhttp3:okhttp-dnsoverhttps")
-    implementation("com.squareup.retrofit2:retrofit:$retrofitVersion")
-    implementation("com.squareup.retrofit2:converter-moshi:$retrofitVersion")
-    implementation("com.squareup.retrofit2:converter-scalars:$retrofitVersion")
+    implementation(platform(libs.okhttp.bom))
+    implementation(libs.okhttp.core)
+    implementation(libs.okhttp.logging.interceptor)
+    implementation(libs.okhttp.dnsoverhttps)
+    implementation(libs.retrofit.core)
+    implementation(libs.retrofit.converter.moshi)
+    implementation(libs.retrofit.converter.scalars)
 
     // --- JSON Parsing ---
-    implementation("com.squareup.moshi:moshi:$moshiVersion")
-    implementation("com.squareup.moshi:moshi-kotlin:$moshiVersion")
-    ksp("com.squareup.moshi:moshi-kotlin-codegen:$moshiVersion")
-    implementation("com.google.code.gson:gson:$gsonVersion")
+    implementation(libs.moshi.core)
+    implementation(libs.moshi.kotlin.adapter)
+    ksp(libs.moshi.kotlin.codegen)
+    implementation(libs.gson)
 
     // --- Image Loading ---
-    implementation("io.coil-kt:coil:$coilVersion")
+    implementation(libs.coil.core)
 
     // --- Persistence ---
-    implementation("androidx.datastore:datastore-preferences:$datastoreVersion")
-    implementation("androidx.room:room-runtime:$roomVersion")
-    implementation("androidx.room:room-ktx:$roomVersion")
-    ksp("androidx.room:room-compiler:$roomVersion")
+    implementation(libs.androidx.datastore.preferences)
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.ktx)
+    ksp(libs.androidx.room.compiler)
 
     // --- Lifecycle & Navigation ---
-    implementation("androidx.lifecycle:lifecycle-runtime-ktx:$lifecycleVersion")
-    implementation("androidx.navigation:navigation-fragment-ktx:$navigationVersion")
-    implementation("androidx.navigation:navigation-ui-ktx:$navigationVersion")
+    implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.navigation.fragment.ktx)
+    implementation(libs.androidx.navigation.ui.ktx)
 
     // --- Compose (adaptive nav shell) ---
-    implementation(platform("androidx.compose:compose-bom:$composeBomVersion"))
-    implementation("androidx.compose.foundation:foundation")
-    implementation("androidx.compose.material3:material3")
-    implementation("androidx.compose.material3:material3-adaptive-navigation-suite")
-    implementation("androidx.compose.material:material-icons-extended")
-    implementation("androidx.compose.ui:ui")
-    implementation("androidx.compose.ui:ui-tooling-preview")
-    debugImplementation("androidx.compose.ui:ui-tooling")
-    implementation("androidx.activity:activity-compose:$androidXActivity")
-    implementation("androidx.navigation:navigation-compose:$navigationVersion")
-    implementation("androidx.hilt:hilt-navigation-compose:1.2.0")
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.foundation)
+    implementation(libs.compose.material3.core)
+    implementation(libs.compose.material3.adaptive.navigation.suite)
+    implementation(libs.compose.material.icons.extended)
+    implementation(libs.compose.ui.core)
+    implementation(libs.compose.ui.tooling.preview)
+    debugImplementation(libs.compose.ui.tooling.debug)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.navigation.compose)
+    implementation(libs.androidx.hilt.navigation.compose)
 
     // --- WorkManager ---
-    implementation("androidx.work:work-runtime-ktx:$workVersion")
+    implementation(libs.androidx.work.runtime.ktx)
 
     // --- Testing ---
-    testImplementation("junit:junit:$junitVersion")
-    androidTestImplementation("androidx.test.ext:junit:$testExtJunitVersion")
-    androidTestImplementation("androidx.test.espresso:espresso-core:$espressoVersion")
+    testImplementation(libs.junit)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.test.espresso.core)
 }

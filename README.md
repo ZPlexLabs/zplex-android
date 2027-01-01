@@ -73,14 +73,16 @@ required env vars (see the READMEs for `zplex-api`, `zplex-stream`, and `zplex-s
 
 Multi-module build (`app` + `mpv`, `common`, `feature-*`, `zplex-api`).
 Uses **AGP 9.1.0 with its built-in Kotlin**; KSP2 is enabled (`ksp.UseKSP2=true`).
-Versions are pinned as inline literals per module (no version catalog yet).
+Plugin and library versions are centralized in `gradle/libs.versions.toml`. The
+`build-logic` included build provides `zplex.android.library`, `zplex.compose`, and
+`zplex.hilt` convention plugins for shared module configuration.
 
 Key pinned dependency versions (latest stable, audited):
 
 | Component | Version | Component | Version |
 |-----------|---------|-----------|---------|
 | Gradle | 9.7.0 | Hilt (Dagger) | 2.60.1 |
-| AGP | 9.1.0 | Hilt AndroidX ext | 1.4.0 |
+| AGP | 9.1.0 | Hilt Navigation Compose | 1.2.0 |
 | KSP | 2.3.11 | OkHttp | 5.4.0 |
 | foojay resolver | 1.0.0 | Retrofit | 3.0.0 |
 | compileSdk | 36 | Gson | 2.14.0 |
@@ -95,6 +97,13 @@ Key pinned dependency versions (latest stable, audited):
 > **Held back deliberately:** `androidx.core[-ktx]` (1.18.0) is kept at its newest
 > `compileSdk 36`-compatible release. The latest (`core-ktx 1.19.0`) requires
 > `compileSdk 37`; that bump is deferred to a later milestone.
+
+Build timings on the WSL2 development machine (warm daemon and dependency cache):
+
+| Build | T1.2 baseline | After catalog/conventions |
+|-------|---------------|---------------------------|
+| `clean :app:assembleDebug --no-build-cache` | 30 s | 32.1 s |
+| No-op `:app:assembleDebug` | 3.3 s | 3.0 s |
 
 ---
 
