@@ -38,7 +38,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Sort
+import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -92,7 +92,7 @@ internal fun SortMenu(
     var expanded by remember { mutableStateOf(false) }
     Box {
         FilledTonalButton(onClick = { expanded = true }) {
-            Icon(Icons.Filled.Sort, contentDescription = null)
+            Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = null)
             Spacer(Modifier.width(6.dp))
             Text(BROWSE_SORT_OPTIONS.firstOrNull { it.sortBy == sortBy }?.label ?: sortBy.name)
             Icon(

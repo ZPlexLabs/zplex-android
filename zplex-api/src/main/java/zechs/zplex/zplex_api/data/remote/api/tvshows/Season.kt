@@ -5,9 +5,9 @@ import com.squareup.moshi.Json
 data class Season(
     val id: Int,
     val name: String?,
-    @Json(name = "poster_path") val posterPath: String?,
-    @Json(name = "release_date") val releaseDate: String?,
-    @Json(name = "release_year") val releaseYear: Short?,
-    @Json(name = "season_number") val seasonNumber: Short?,
-    @Json(name = "episodes_count") val episodeCount: Short?
+    @param:Json(name = "poster_path") val posterPath: String?,
+    @param:Json(name = "release_date") val releaseDate: String?,
+    @param:Json(name = "release_year") val releaseYear: Short?,
+    @param:Json(name = "season_number") val seasonNumber: Short?,
+    @param:Json(name = "episodes_count") val episodeCount: Short?
 )

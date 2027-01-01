@@ -23,6 +23,6 @@ data class Crew(
 data class Studio(
     val id: String?,
     val name: String?,
-    @Json(name = "logo_path") val logoPath: String?,
-    @Json(name = "origin_country") val originCountry: String?
+    @param:Json(name = "logo_path") val logoPath: String?,
+    @param:Json(name = "origin_country") val originCountry: String?
 )

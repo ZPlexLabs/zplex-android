@@ -9,7 +9,7 @@ data class Episode(
     val seasonNumber: Short?,
     val overview: String?,
     val runtime: Short?,
-    @Json(name = "release_date") val releaseDate: String?,
+    @param:Json(name = "release_date") val releaseDate: String?,
     val stillPath: String?,
     val fileId: String?
 )

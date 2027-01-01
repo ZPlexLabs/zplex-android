@@ -109,7 +109,7 @@ class MediaDownloadWorker(
                 partFile.delete()
                 existing = 0
             }
-            val body = res.body ?: throw IllegalStateException("Empty response body")
+            val body = res.body
             val total = totalBytes(res.header("Content-Range"), existing, body.contentLength())
 
             RandomAccessFile(partFile, "rw").use { out ->

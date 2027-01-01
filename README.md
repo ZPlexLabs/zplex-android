@@ -98,6 +98,15 @@ Key pinned dependency versions (latest stable, audited):
 
 ---
 
+### Continuous Integration
+
+GitHub Actions runs on pushes and pull requests targeting `dev` or `main`, plus manual
+dispatch. The workflow uses `actions/checkout@v7`, `actions/setup-java@v6` (Temurin 17),
+`gradle/actions/setup-gradle@v6`, and `actions/upload-artifact@v7`. It runs
+`./gradlew :app:assembleDebug` and retains the arm64 debug APK for three days.
+
+---
+
 ## Compose Design System
 
 The shared `:common` module provides the Compose foundation for the adaptive Android rebuild:
