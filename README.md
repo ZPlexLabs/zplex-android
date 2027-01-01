@@ -71,7 +71,7 @@ required env vars (see the READMEs for `zplex-api`, `zplex-stream`, and `zplex-s
 
 ### Build & Toolchain
 
-Multi-module build (`app`, `mpv`, `core/*`, and `feature/*` API/implementation pairs).
+Multi-module build (`app`, `core/*`, `player:mpv`, and `feature/*` API/implementation pairs).
 Uses **AGP 9.3.1 with its built-in Kotlin**; the Compose and serialization plugins are
 2.4.21, and KSP2 is enabled (`ksp.UseKSP2=true`).
 Plugin and library versions are centralized in `gradle/libs.versions.toml`. The
@@ -99,7 +99,8 @@ Key pinned dependency versions (latest stable, audited):
 and general utilities; `core:network` owns Retrofit and HTTP configuration; `core:database`
 owns Room; `core:datastore` owns persisted state; `core:data` owns repositories, paging, and
 cache orchestration; `core:designsystem` and `core:ui` own shared visual and Compose primitives;
-`core:image`, `core:player`, and `core:download` own image, player-value, and download concerns.
+`core:image`, `core:player`, and `core:download` own image, player contracts/value types, and
+download concerns. `player:mpv` implements the player engine with the pinned arm64 mpv AAR.
 
 Each feature is split into `api` contracts and `impl` screens/ViewModels: `home`, `library`,
 `detail`, `offline`, `player`, `search`, `account`, `settings`, and `admin`. The app wires the
@@ -218,10 +219,11 @@ The `:feature:detail:impl` `detail` package hosts a single `MediaType`-parameter
 
 ### Player (libmpv)
 
-The `:feature:player:impl` module hosts a full-screen libmpv `PlayerActivity` (reusing the `:mpv` `MPVView`), launched by an `Intent` carrying a `PlayerArgs` payload (`:core:player`) — an ordered playlist of `PlayerItem`s (fileId, tmdbId, show/movie, title, S/E), a start index, and a resume position. The detail screen builds the playlist (the whole season from the chosen episode, for auto-advance) and hands it to the shell, which starts the activity.
+The `:feature:player:impl` module hosts a full-screen libmpv `PlayerActivity` through the `PlayerEngine` contract in `:core:player`. The `:player:mpv` implementation wraps the vendored `zechs.mpv` `MPVView`. The activity is launched by an `Intent` carrying a `PlayerArgs` payload — an ordered playlist of `PlayerItem`s (fileId, tmdbId, show/movie, title, S/E), a start index, and a resume position. The detail screen builds the playlist (the whole season from the chosen episode, for auto-advance) and hands it to the shell, which starts the activity.
 
 * **`PlayerViewModel`** — resolves the playable URL through the stream-grant flow: it reads the cached `streamingHost` (`ConfigStorage`) and calls `StreamRepository.getStreamUrl(fileId, host)`, returning the worker URL plus the short-lived JWT grant.
-* **`PlayerActivity`** — hosts `MPVView` under a Compose overlay (`AndroidView`). It sets `http-header-fields: Authorization: Bearer {grant}` before `loadfile`, drives the mpv `EventObserver`, and surfaces state to Compose via a `PlayerHudState`. Controls include play/pause, ±10s skip, a scrubber, playback speed, audio/subtitle track pickers, aspect-ratio cycle, and Picture-in-Picture (button + `onUserLeaveHint`). Gestures: single-tap toggles controls, double-tap left/right seeks ∓10s, and vertical drags adjust brightness (left) / volume (right). Per-show audio/subtitle language choices persist via `PlayerPrefsStore` (Preferences DataStore) and re-apply on load. Direct-play only: if mpv reaches end-of-file without ever starting playback (no `PLAYBACK_RESTART`), the player shows a clear "format isn't supported on this device" message instead of transcoding.
+* **`PlayerActivity`** — hosts the engine's view under a Compose overlay (`AndroidView`). The engine applies and checks the authorization-header and resume options, then uses a single `play()` path. It drives typed `PlayerEngine` events and surfaces state to Compose via a `PlayerHudState`. Controls include play/pause, ±10s skip, a scrubber, playback speed, audio/subtitle track pickers, aspect-ratio cycle, and Picture-in-Picture (button + `onUserLeaveHint`). Gestures: single-tap toggles controls, double-tap left/right seeks ∓10s, and vertical drags adjust brightness (left) / volume (right). Per-show audio/subtitle language choices persist via `PlayerPrefsStore` (Preferences DataStore) and re-apply on load. Direct-play only: if mpv reaches end-of-file without ever starting playback (no `PLAYBACK_RESTART`), the player shows a clear "format isn't supported on this device" message instead of transcoding.
+* **Pinned engine artifact** — `player/mpv/libs/` contains the arm64 AAR for `zechs.mpv` build-15.1, its SHA-256 entry, and the matching `native-versions.txt`. To update, obtain the exact stable `build-*` release, verify it with `sha256sum -c SHA256SUMS`, replace the arm64 AAR and manifest, and update the artifact filename and checksum. The app builds arm64 only; the bundled native library has no other ABIs.
 * **Watch state** — a 10-second heartbeat (and pause/stop/finish) reports progress via `MeRepository.updateProgress` (`PUT /api/me/progress`); playback resumes from the `PlayerArgs` position (seeded from continue-watching on the detail screen) using mpv's `start` option; the episode/movie is marked played once playback passes 90 %. When an item finishes and the playlist has more, an Up-Next card counts down 10 s (Cancel / Play now) before auto-advancing to the next episode.
 
 ---

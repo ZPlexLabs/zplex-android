@@ -20,7 +20,6 @@ dependencyResolutionManagement {
 
 rootProject.name = "ZPlex"
 include(":app")
-include(":mpv")
 include(":core:model")
 include(":core:common")
 include(":core:network")
@@ -32,6 +31,7 @@ include(":core:ui")
 include(":core:image")
 include(":core:player")
 include(":core:download")
+include(":player:mpv")
 include(":feature:home:api")
 include(":feature:home:impl")
 include(":feature:library:api")

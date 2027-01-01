@@ -20,7 +20,7 @@ dependencies {
     implementation(project(":core:datastore"))
     implementation(project(":core:download"))
     implementation(project(":core:player"))
-    implementation(project(":mpv"))
+    implementation(project(":player:mpv"))
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
