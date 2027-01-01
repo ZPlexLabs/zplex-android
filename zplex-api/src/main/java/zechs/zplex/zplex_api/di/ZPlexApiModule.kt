@@ -1,13 +1,14 @@
 package zechs.zplex.zplex_api.di
 
-import com.squareup.moshi.Moshi
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
+import okhttp3.MediaType.Companion.toMediaType
 import retrofit2.Retrofit
-import retrofit2.converter.moshi.MoshiConverterFactory
+import retrofit2.converter.kotlinx.serialization.asConverterFactory
 import zechs.zplex.zplex_api.data.remote.api.admin.AdminApi
 import zechs.zplex.zplex_api.data.remote.api.config.ConfigApi
 import zechs.zplex.zplex_api.data.remote.api.login.LoginApi
@@ -58,12 +59,13 @@ object ZPlexApiModule {
     @Named("zplex_retrofit")
     fun provideMainRetrofit(
         @Named("zplex_http_client") client: OkHttpClient,
-        moshi: Moshi
+        @Named("networkJson") json: Json
     ): Retrofit {
+        val contentType = "application/json; charset=utf-8".toMediaType()
         return Retrofit.Builder()
             .baseUrl("http://localhost")
             .client(client)
-            .addConverterFactory(MoshiConverterFactory.create(moshi))
+            .addConverterFactory(json.asConverterFactory(contentType))
             .build()
     }
 
@@ -71,12 +73,13 @@ object ZPlexApiModule {
     @Singleton
     fun provideTokenApi(
         @Named("zplex_http_client_for_token") client: OkHttpClient,
-        moshi: Moshi
+        @Named("networkJson") json: Json
     ): TokenApi {
+        val contentType = "application/json; charset=utf-8".toMediaType()
         return Retrofit.Builder()
             .baseUrl("http://localhost")
             .client(client)
-            .addConverterFactory(MoshiConverterFactory.create(moshi))
+            .addConverterFactory(json.asConverterFactory(contentType))
             .build()
             .create(TokenApi::class.java)
     }

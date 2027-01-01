@@ -22,9 +22,9 @@ import zechs.zplex.zplex_api.data.local.accounts.SavedAccountsStore
 import zechs.zplex.zplex_api.data.local.config.ConfigStorage
 import zechs.zplex.zplex_api.data.local.session.SessionStorage
 import zechs.zplex.zplex_api.data.local.user.UserStorage
+import zechs.zplex.zplex_api.utils.JwtUtil
 import zechs.zplex.zplex_api.data.remote.api.config.model.Capability
 import zechs.zplex.zplex_api.data.remote.api.config.model.ConfigResponse
-import zechs.zplex.zplex_api.utils.JwtUtil
 import javax.inject.Inject
 
 @HiltViewModel
@@ -34,7 +34,8 @@ class LoginViewModel @Inject constructor(
     private val sessionStorage: SessionStorage,
     private val userStorage: UserStorage,
     private val configStorage: ConfigStorage,
-    private val savedAccountsStore: SavedAccountsStore
+    private val savedAccountsStore: SavedAccountsStore,
+    private val jwtUtil: JwtUtil
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LoginUiState())
@@ -72,7 +73,7 @@ class LoginViewModel @Inject constructor(
                 is Result.Success -> {
                     try {
                         val login = result.data
-                        val payload = JwtUtil.decodeJwtPayload(login.accessToken)
+                        val payload = jwtUtil.decodeJwtPayload(login.accessToken)
                         if (payload?.capabilities.isNullOrEmpty()) {
                             _events.send(LoginEvent.LoginSuccessButNoCapability)
                         } else {

@@ -1,19 +1,21 @@
 package zechs.zplex.common.utils
 
 import android.content.Context
-import com.squareup.moshi.Moshi
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.json.Json
 import retrofit2.HttpException
 import retrofit2.Response
 import zechs.zplex.common.R
 import zechs.zplex.common.data.remote.network.ErrorResponse
 import java.io.IOException
 import javax.inject.Inject
+import javax.inject.Named
 import javax.inject.Singleton
 
 @Singleton
 class SafeApiCaller @Inject constructor(
-    private val moshi: Moshi,
+    @Named("networkJson") private val json: Json,
     @param:ApplicationContext private val context: Context
 ) {
 
@@ -34,10 +36,9 @@ class SafeApiCaller @Inject constructor(
                 }
             } else {
                 val errorBody = response.errorBody()?.string()
-                val adapter = moshi.adapter(ErrorResponse::class.java)
                 val errorResponse: ErrorResponse? = errorBody
                     ?.takeIf { it.isNotBlank() }
-                    ?.let { adapter.fromJson(it) }
+                    ?.let { json.decodeFromString<ErrorResponse>(it) }
 
                 Result.Error(
                     message = context.getString(R.string.unexpected_error),
@@ -75,10 +76,9 @@ class SafeApiCaller @Inject constructor(
                 Result.Success(Unit)
             } else {
                 val errorBody = response.errorBody()?.string()
-                val adapter = moshi.adapter(ErrorResponse::class.java)
                 val errorResponse: ErrorResponse? = errorBody
                     ?.takeIf { it.isNotBlank() }
-                    ?.let { adapter.fromJson(it) }
+                    ?.let { json.decodeFromString<ErrorResponse>(it) }
                 Result.Error(
                     message = context.getString(R.string.unexpected_error),
                     details = errorResponse?.details ?: context.getString(

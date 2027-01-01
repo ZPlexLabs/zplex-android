@@ -39,7 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import zechs.zplex.common.ui.snackbar.LocalSnackbarHostState
@@ -224,37 +224,33 @@ private fun LinksCard(isAdmin: Boolean, onAction: (AccountAction) -> Unit) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column {
             ListItem(
-                headlineContent = { Text("Watch history") },
                 leadingContent = { Icon(Icons.Filled.History, contentDescription = null) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable { onAction(AccountAction.OpenHistory) }
-            )
+            ) { Text("Watch history") }
             HorizontalDivider()
             ListItem(
-                headlineContent = { Text("Switch profile") },
                 leadingContent = { Icon(Icons.Filled.SwitchAccount, contentDescription = null) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable { onAction(AccountAction.OpenProfiles) }
-            )
+            ) { Text("Switch profile") }
             HorizontalDivider()
             ListItem(
-                headlineContent = { Text("Kids mode") },
                 leadingContent = { Icon(Icons.Filled.ChildCare, contentDescription = null) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable { onAction(AccountAction.OpenKidsMode) }
-            )
+            ) { Text("Kids mode") }
             if (isAdmin) {
                 HorizontalDivider()
                 ListItem(
-                    headlineContent = { Text("Admin") },
                     leadingContent = { Icon(Icons.Filled.AdminPanelSettings, contentDescription = null) },
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { onAction(AccountAction.OpenAdmin) }
-                )
+                ) { Text("Admin") }
             }
         }
     }

@@ -3,9 +3,10 @@ package zechs.zplex.feature_auth.data.repository
 
 import android.content.Context
 import android.util.Log
-import com.squareup.moshi.Moshi
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.json.Json
 import kotlinx.coroutines.withContext
 import retrofit2.HttpException
 import zechs.zplex.common.data.remote.network.ErrorResponse
@@ -19,10 +20,11 @@ import zechs.zplex.zplex_api.data.remote.api.login.model.LoginSuccessResponse
 import zechs.zplex.zplex_api.data.remote.api.login.model.SignupRequest
 import java.io.IOException
 import javax.inject.Inject
+import javax.inject.Named
 
 class AuthRepository @Inject constructor(
     private val loginApi: LoginApi,
-    private val moshi: Moshi,
+    @Named("networkJson") private val json: Json,
     @param:ApplicationContext private val context: Context
 ) {
 
@@ -43,10 +45,9 @@ class AuthRepository @Inject constructor(
                     }
                 } else {
                     val errorBody = response.errorBody()?.string()
-                    val adapter = moshi.adapter(ErrorResponse::class.java)
                     val errorResponse: ErrorResponse? = errorBody
                         ?.takeIf { it.isNotBlank() }
-                        ?.let { adapter.fromJson(it) }
+                        ?.let { json.decodeFromString<ErrorResponse>(it) }
 
                     val userMessage = when (response.code()) {
                         401 -> context.getString(R.string.login_incorrect_credentials)
@@ -104,10 +105,9 @@ class AuthRepository @Inject constructor(
                     )
 
                     response.code() == 400 || response.code() >= 500 -> {
-                        val adapter = moshi.adapter(ErrorResponse::class.java)
                         val errorResponse: ErrorResponse? = body
                             ?.takeIf { it.isNotBlank() }
-                            ?.let { adapter.fromJson(it) }
+                            ?.let { json.decodeFromString<ErrorResponse>(it) }
 
                         Result.Error(
                             message = errorResponse?.message

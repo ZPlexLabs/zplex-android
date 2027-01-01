@@ -37,8 +37,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -187,12 +190,23 @@ private fun Controls(state: PlayerHudState, actions: PlayerActions) {
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(formatTime(state.positionSec), color = Color.White, fontSize = 12.sp)
-                Slider(
-                    value = state.positionSec.toFloat(),
-                    onValueChange = { actions.onSeekTo(it.toInt()) },
-                    valueRange = 0f..state.durationSec.coerceAtLeast(1).toFloat(),
-                    modifier = Modifier.weight(1f).padding(horizontal = 8.dp)
-                )
+                key(state.durationSec) {
+                    val sliderState = rememberSliderState(
+                        value = state.positionSec.toFloat(),
+                        trackRange = 0f..state.durationSec.coerceAtLeast(1).toFloat()
+                    )
+                    LaunchedEffect(state.positionSec) {
+                        sliderState.value = state.positionSec.toFloat()
+                    }
+                    Slider(
+                        state = sliderState,
+                        onValueChange = {
+                            sliderState.value = it
+                            actions.onSeekTo(it.toInt())
+                        },
+                        modifier = Modifier.weight(1f).padding(horizontal = 8.dp)
+                    )
+                }
                 Text(formatTime(state.durationSec), color = Color.White, fontSize = 12.sp)
             }
             Row(

@@ -4,33 +4,37 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -43,6 +47,7 @@ import zechs.zplex.common.ui.snackbar.LocalSnackbarHostState
 import zechs.zplex.common.ui.theme.ThemeMode
 import zechs.zplex.common.ui.theme.ThemeViewModel
 import zechs.zplex.common.ui.theme.ZplexTheme
+import zechs.zplex.common.ui.text.PinInputTransformation
 
 private val KIDS_MODE_DESTINATIONS = setOf(
     TopLevelDestination.HOME, TopLevelDestination.MOVIES, TopLevelDestination.SHOWS
@@ -70,7 +75,7 @@ fun ZplexAppShell(
         }
 
         val layoutType = if (isTopLevel) {
-            NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(currentWindowAdaptiveInfo())
+            NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(currentWindowAdaptiveInfoV2())
         } else {
             NavigationSuiteType.None
         }
@@ -126,7 +131,20 @@ private fun KidsModeExitButton(
     var showPinDialog by remember { mutableStateOf(false) }
     var pin by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
+    val pinFieldState = rememberTextFieldState(
+        initialText = pin,
+        initialSelection = TextRange(pin.length)
+    )
     val scope = rememberCoroutineScope()
+
+    LaunchedEffect(pinFieldState) {
+        snapshotFlow { pinFieldState.text.toString() }.collect { pin = it }
+    }
+    LaunchedEffect(pin) {
+        if (pinFieldState.text.toString() != pin) {
+            pinFieldState.setTextAndPlaceCursorAtEnd(pin)
+        }
+    }
 
     IconButton(onClick = { showPinDialog = true }, modifier = modifier) {
         Icon(Icons.Filled.Lock, contentDescription = "Exit kids mode")
@@ -141,12 +159,11 @@ private fun KidsModeExitButton(
             },
             title = { Text("Enter PIN to exit kids mode") },
             text = {
-                OutlinedTextField(
-                    value = pin,
-                    onValueChange = { pin = it.filter { c -> c.isDigit() }.take(4) },
+                OutlinedSecureTextField(
+                    state = pinFieldState,
+                    inputTransformation = PinInputTransformation,
                     label = { Text("PIN") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                    visualTransformation = PasswordVisualTransformation(),
                     isError = error != null,
                     supportingText = { error?.let { Text(it) } }
                 )

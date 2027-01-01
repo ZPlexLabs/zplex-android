@@ -29,13 +29,11 @@ dependencies {
     implementation(libs.okhttp.logging.interceptor)
     implementation(libs.okhttp.dnsoverhttps)
     implementation(libs.retrofit.core)
-    implementation(libs.retrofit.converter.moshi)
+    implementation(libs.retrofit.converter.kotlinx.serialization)
     implementation(libs.retrofit.converter.scalars)
 
     // --- JSON Parsing ---
-    implementation(libs.moshi.core)
-    implementation(libs.moshi.kotlin.adapter)
-    ksp(libs.moshi.kotlin.codegen)
+    implementation(libs.kotlinx.serialization.json)
 
     // --- Dependency Injection (Hilt) ---
     implementation(libs.hilt.android)

@@ -1,6 +1,9 @@
 package zechs.zplex.zplex_api.data.browse
 
 /** Selected browse filters; renders to the backend filterBy grammar. */
+import kotlinx.serialization.Serializable
+
+@Serializable
 data class FilterQuery(
     val genreIds: Set<Int> = emptySet(),
     val parentalRatings: Set<String> = emptySet(),

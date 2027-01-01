@@ -1,13 +1,15 @@
 package zechs.zplex.zplex_api.data.remote.api.tvshows
 
-import com.squareup.moshi.Json
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
+@Serializable
 data class Season(
     val id: Int,
     val name: String?,
-    @param:Json(name = "poster_path") val posterPath: String?,
-    @param:Json(name = "release_date") val releaseDate: String?,
-    @param:Json(name = "release_year") val releaseYear: Short?,
-    @param:Json(name = "season_number") val seasonNumber: Short?,
-    @param:Json(name = "episodes_count") val episodeCount: Short?
+    @SerialName("poster_path") val posterPath: String?,
+    @SerialName("release_date") val releaseDate: String?,
+    @SerialName("release_year") val releaseYear: Short?,
+    @SerialName("season_number") val seasonNumber: Short?,
+    @SerialName("episodes_count") val episodeCount: Short?
 )

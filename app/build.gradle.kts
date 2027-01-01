@@ -10,12 +10,16 @@ plugins {
 
 extensions.configure<ApplicationExtension> {
     namespace = "zechs.zplex"
-    compileSdk = 36
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "zechs.zplex"
         minSdk = 31
-        targetSdk = 36
+        targetSdk = 37
         versionCode = 22
         versionName = "4.0.0"
 
@@ -101,17 +105,12 @@ dependencies {
     implementation(libs.okhttp.logging.interceptor)
     implementation(libs.okhttp.dnsoverhttps)
     implementation(libs.retrofit.core)
-    implementation(libs.retrofit.converter.moshi)
+    implementation(libs.retrofit.converter.kotlinx.serialization)
     implementation(libs.retrofit.converter.scalars)
-
-    // --- JSON Parsing ---
-    implementation(libs.moshi.core)
-    implementation(libs.moshi.kotlin.adapter)
-    ksp(libs.moshi.kotlin.codegen)
-    implementation(libs.gson)
 
     // --- Image Loading ---
     implementation(libs.coil.core)
+    implementation(libs.coil.network.okhttp)
 
     // --- Persistence ---
     implementation(libs.androidx.datastore.preferences)
@@ -135,7 +134,7 @@ dependencies {
     debugImplementation(libs.compose.ui.tooling.debug)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.navigation.compose)
-    implementation(libs.androidx.hilt.navigation.compose)
+    implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
 
     // --- WorkManager ---
     implementation(libs.androidx.work.runtime.ktx)

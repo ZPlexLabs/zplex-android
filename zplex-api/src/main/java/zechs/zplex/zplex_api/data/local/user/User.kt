@@ -1,5 +1,8 @@
 package zechs.zplex.zplex_api.data.local.user
 
+import kotlinx.serialization.Serializable
+
+@Serializable
 data class User(
     val firstName: String,
     val lastName: String,

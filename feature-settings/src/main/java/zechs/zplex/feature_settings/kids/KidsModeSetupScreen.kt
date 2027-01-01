@@ -6,11 +6,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -18,12 +20,14 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import zechs.zplex.common.ui.text.PinInputTransformation
 
 @Composable
 fun KidsModeSetupRoute(
@@ -73,25 +77,51 @@ fun KidsModeSetupScreen(
     }
 
     if (state.showSetPinDialog) {
+        val pinFieldState = rememberTextFieldState(
+            initialText = state.pin,
+            initialSelection = TextRange(state.pin.length)
+        )
+        val confirmPinFieldState = rememberTextFieldState(
+            initialText = state.confirmPin,
+            initialSelection = TextRange(state.confirmPin.length)
+        )
+        LaunchedEffect(pinFieldState, onAction) {
+            snapshotFlow { pinFieldState.text.toString() }.collect {
+                onAction(KidsModeSetupAction.PinChanged(it))
+            }
+        }
+        LaunchedEffect(confirmPinFieldState, onAction) {
+            snapshotFlow { confirmPinFieldState.text.toString() }.collect {
+                onAction(KidsModeSetupAction.ConfirmPinChanged(it))
+            }
+        }
+        LaunchedEffect(state.pin) {
+            if (pinFieldState.text.toString() != state.pin) {
+                pinFieldState.setTextAndPlaceCursorAtEnd(state.pin)
+            }
+        }
+        LaunchedEffect(state.confirmPin) {
+            if (confirmPinFieldState.text.toString() != state.confirmPin) {
+                confirmPinFieldState.setTextAndPlaceCursorAtEnd(state.confirmPin)
+            }
+        }
         AlertDialog(
             onDismissRequest = { onAction(KidsModeSetupAction.DismissSetPinDialog) },
             title = { Text("Set an exit PIN") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = state.pin,
-                        onValueChange = { onAction(KidsModeSetupAction.PinChanged(it)) },
+                    OutlinedSecureTextField(
+                        state = pinFieldState,
+                        inputTransformation = PinInputTransformation,
                         label = { Text("4-digit PIN") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                        visualTransformation = PasswordVisualTransformation(),
                         modifier = Modifier.fillMaxWidth()
                     )
-                    OutlinedTextField(
-                        value = state.confirmPin,
-                        onValueChange = { onAction(KidsModeSetupAction.ConfirmPinChanged(it)) },
+                    OutlinedSecureTextField(
+                        state = confirmPinFieldState,
+                        inputTransformation = PinInputTransformation,
                         label = { Text("Confirm PIN") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                        visualTransformation = PasswordVisualTransformation(),
                         modifier = Modifier.fillMaxWidth()
                     )
                     if (state.error != null) {

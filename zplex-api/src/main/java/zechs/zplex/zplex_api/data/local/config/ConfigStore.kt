@@ -6,10 +6,13 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import com.squareup.moshi.Moshi
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import javax.inject.Named
 import zechs.zplex.zplex_api.data.remote.api.config.model.ConfigResponse
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -22,17 +25,15 @@ private val Context.configDataStore: DataStore<Preferences> by preferencesDataSt
 @Singleton
 class ConfigStore @Inject constructor(
     @param:ApplicationContext private val context: Context,
-    moshi: Moshi
+    @Named("networkJson") private val json: Json
 ) {
-    private val adapter = moshi.adapter(ConfigResponse::class.java)
-
     val config: Flow<ConfigResponse?> = context.configDataStore.data.map { prefs ->
-        prefs[CONFIG_KEY]?.let { runCatching { adapter.fromJson(it) }.getOrNull() }
+        prefs[CONFIG_KEY]?.let { runCatching { json.decodeFromString<ConfigResponse>(it) }.getOrNull() }
     }
 
     suspend fun save(config: ConfigResponse) {
-        val json = adapter.toJson(config)
-        context.configDataStore.edit { prefs -> prefs[CONFIG_KEY] = json }
+        val payload = json.encodeToString(config)
+        context.configDataStore.edit { prefs -> prefs[CONFIG_KEY] = payload }
     }
 
     private companion object {

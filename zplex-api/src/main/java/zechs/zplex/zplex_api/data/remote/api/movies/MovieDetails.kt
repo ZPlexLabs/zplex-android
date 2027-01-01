@@ -4,7 +4,9 @@ import zechs.zplex.zplex_api.data.remote.api.media.Cast
 import zechs.zplex.zplex_api.data.remote.api.media.Crew
 import zechs.zplex.zplex_api.data.remote.api.media.IdNamePair
 import zechs.zplex.zplex_api.data.remote.api.media.Studio
+import kotlinx.serialization.Serializable
 
+@Serializable
 data class MovieDetails(
     val tmdbId: Int,
     val title: String,

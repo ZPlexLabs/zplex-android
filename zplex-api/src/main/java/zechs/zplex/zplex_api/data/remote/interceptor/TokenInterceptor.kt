@@ -22,7 +22,8 @@ import javax.inject.Inject
 class TokenInterceptor @Inject constructor(
     private val userStorage: UserStorage,
     private val sessionStorage: SessionStorage,
-    private val tokenApi: TokenApi
+    private val tokenApi: TokenApi,
+    private val jwtUtil: JwtUtil
 ) : Interceptor {
 
     private val mutex = Mutex()
@@ -130,7 +131,7 @@ class TokenInterceptor @Inject constructor(
     }
 
     private suspend fun updateUserSession(accessToken: String) {
-        val user = JwtUtil.decodeJwtPayload(accessToken)
+        val user = jwtUtil.decodeJwtPayload(accessToken)
         if (user != null) {
             userStorage.saveUser(user)
             Log.i(TAG, "UserSession updated with new user: $user")

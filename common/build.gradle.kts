@@ -3,6 +3,7 @@ plugins {
     id("com.google.devtools.ksp")
     id("zplex.compose")
     id("zplex.hilt")
+    id("org.jetbrains.kotlin.plugin.serialization")
 }
 
 android {
@@ -27,14 +28,11 @@ dependencies {
     implementation(libs.okhttp.logging.interceptor)
     implementation(libs.okhttp.dnsoverhttps)
     implementation(libs.retrofit.core)
-    implementation(libs.retrofit.converter.moshi)
+    implementation(libs.retrofit.converter.kotlinx.serialization)
     implementation(libs.retrofit.converter.scalars)
 
     // --- JSON Parsing ---
-    implementation(libs.moshi.core)
-    implementation(libs.moshi.kotlin.adapter)
-    ksp(libs.moshi.kotlin.codegen)
-    implementation(libs.gson)
+    implementation(libs.kotlinx.serialization.json)
 
     // --- Persistence ---
     implementation(libs.androidx.datastore.preferences)
