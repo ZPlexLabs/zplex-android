@@ -71,7 +71,7 @@ required env vars (see the READMEs for `zplex-api`, `zplex-stream`, and `zplex-s
 
 ### Build & Toolchain
 
-Multi-module build (`app` + `mpv`, `common`, `feature-*`, `zplex-api`).
+Multi-module build (`app`, `mpv`, `core/*`, and `feature/*` API/implementation pairs).
 Uses **AGP 9.3.1 with its built-in Kotlin**; the Compose and serialization plugins are
 2.4.21, and KSP2 is enabled (`ksp.UseKSP2=true`).
 Plugin and library versions are centralized in `gradle/libs.versions.toml`. The
@@ -93,6 +93,19 @@ Key pinned dependency versions (latest stable, audited):
 | Room | 2.8.5 | DataStore | 1.3.0 |
 | Lifecycle | 2.11.1 | WorkManager | 2.12.0 |
 
+### Module boundaries
+
+`core:model` owns shared contracts and serializable types; `core:common` owns connectivity
+and general utilities; `core:network` owns Retrofit and HTTP configuration; `core:database`
+owns Room; `core:datastore` owns persisted state; `core:data` owns repositories, paging, and
+cache orchestration; `core:designsystem` and `core:ui` own shared visual and Compose primitives;
+`core:image`, `core:player`, and `core:download` own image, player-value, and download concerns.
+
+Each feature is split into `api` contracts and `impl` screens/ViewModels: `home`, `library`,
+`detail`, `offline`, `player`, `search`, `account`, `settings`, and `admin`. The app wires the
+implementations and supplies the detail-pane content to the library feature, avoiding an
+implementation-to-implementation dependency.
+
 `compileSdk` uses Android 17 QPR1 (API 37.1), required by the selected Compose
 artifacts; the app targets API 37 and retains `minSdk` 31.
 
@@ -111,14 +124,16 @@ artifacts; the app targets API 37 and retains `minSdk` 31.
   as the local-network permission prompt or Android 17 memory limits.
 
 Roboto Flex is bundled as the shared variable font (including its `slnt` axis).
-Its SIL Open Font License is retained in `common/src/main/assets/robotoflex/OFL.txt`.
+Its SIL Open Font License is retained in `core/designsystem/src/main/assets/robotoflex/OFL.txt`.
 
 Build timings on the WSL2 development machine (warm daemon and dependency cache):
 
-| Build | T1.2 baseline | After catalog/conventions |
-|-------|---------------|---------------------------|
-| `clean :app:assembleDebug --no-build-cache` | 30 s | 32.1 s |
-| No-op `:app:assembleDebug` | 3.3 s | 3.0 s |
+| Build | T1.2 baseline | After catalog/conventions | Pre-split parallel | After module split parallel |
+|-------|---------------|---------------------------|--------------------|----------------------------|
+| Clean `:app:assembleDebug --no-build-cache` | 30 s | 32.1 s | 21.47 s | 22.56 s |
+| No-op `:app:assembleDebug --no-build-cache` | 3.3 s | 3.0 s | 1.62 s | 2.21 s |
+
+The issue #40 timings use Gradle `--parallel`; the clean run also used `--no-build-cache`.
 
 ---
 
@@ -133,25 +148,27 @@ dispatch. The workflow uses `actions/checkout@v7`, `actions/setup-java@v6` (Temu
 
 ## Compose Design System
 
-The shared `:common` module provides the Compose foundation for the adaptive Android rebuild:
+The `:core:designsystem` module owns the shared theme, tokens, font, and Android resources:
 
 * `ZplexTheme` — light and dark Material 3 color schemes, typography, and shapes.
-* `ZplexMotion` — shared motion durations for consistent transitions.
-* `ZplexAdaptiveScaffold` — bottom navigation on compact widths and a navigation rail on larger widths using `WindowSizeClass`.
-* `ZplexLoadingState`, `ZplexEmptyState`, and `ZplexErrorState` — reusable loading, empty, and retryable error states.
+* `ZplexTokens` and Roboto Flex — common typography and design tokens.
 
-Feature modules should keep screen-specific state and navigation events local while reusing these primitives for consistent behavior across phone and tablet layouts.
+Shared MVI, adaptive layout, navigation, animation, snackbar, and state composables live in
+`:core:ui`. Feature APIs own their contracts; feature implementations own their screens and
+ViewModels. The app composes implementation modules, and feature implementations do not depend
+on sibling implementations.
 
 ---
 
 ## Compose App Architecture
 
-The `:common` module defines a lightweight MVI contract for Compose screens:
+`:core:model` defines shared MVI markers, serializable models, `UiError`, and `Result`.
+`:core:ui` supplies the Compose ViewModel base and shared UI helpers:
 
 * `UiState`, `UiAction`, `UiEvent` — markers for immutable state, user intents, and one-off side effects.
 * `MviViewModel<S, A, E>` — exposes `state` as a `StateFlow`, one-off `events` as a `Flow` (via a buffered `Channel`), plus `setState`/`sendEvent`/`onAction` helpers.
 * `UiError` + `Result.fold` — map the shared `Result` type into UI-facing errors with a headline message and optional detail.
-* `ConnectivityObserver` (`NetworkConnectivityObserver`) — a `callbackFlow`-based online/offline stream over `ConnectivityManager`, provided via Hilt (`ConnectivityModule`).
+* `ConnectivityObserver` (`NetworkConnectivityObserver`) — a `callbackFlow`-based online/offline stream over `ConnectivityManager`, provided via Hilt (`ConnectivityModule`) in `:core:common`.
 
 Navigation uses **Navigation-Compose**; feature ViewModels extend `MviViewModel` and render state with Compose, without Fragments or ViewBinding.
 
@@ -160,13 +177,13 @@ Navigation uses **Navigation-Compose**; feature ViewModels extend `MviViewModel`
 The `zechs.zplex.ui.shell` package hosts the Compose navigation shell for the rebuild:
 
 * `ZplexAppShell` — wraps the app in `ZplexTheme` and a `NavigationSuiteScaffold` that renders a bottom bar on compact widths and a navigation rail on larger screens (via `currentWindowAdaptiveInfo()`), collapsing to `NavigationSuiteType.None` on full-screen detail/player destinations.
-* `TopLevelDestination` — the Home/Movies/Shows/Downloads tabs; `ZplexRoutes` defines the shared `detail/{mediaType}/{tmdbId}` destination. Playback is a separate full-screen `PlayerActivity` (in `:feature-player`) launched via `Intent` rather than a nav route.
+* `TopLevelDestination` — the Home/Movies/Shows/Downloads tabs; `ZplexRoutes` defines the shared `detail/{mediaType}/{tmdbId}` destination. Playback is a separate full-screen `PlayerActivity` (in `:feature:player:impl`) launched via `Intent` rather than a nav route.
 * `ZplexNavHost` — the Navigation-Compose graph hosting the top-level and shared destinations.
-* **Entry point** — `MainActivity` hosts a `ComposeView` (`composeShell`) that renders `ZplexAppShell` once `AuthState` is `LoggedIn`; while `LoggedOut` it shows the legacy `FragmentContainerView` running `feature-auth`'s login/signup/server fragment graph. The old fragment-based main graph (`R.navigation.zplex_graph`) is no longer used as the logged-in destination.
+* **Entry point** — `MainActivity` hosts a `ComposeView` (`composeShell`) that renders `ZplexAppShell` once `AuthState` is `LoggedIn`; while `LoggedOut` it shows the legacy `FragmentContainerView` running `:feature:account:impl`'s login/signup/server fragment graph. The old fragment-based main graph (`R.navigation.zplex_graph`) is no longer used as the logged-in destination.
 
 ### Polish
 
-* **Snackbars** — `LocalSnackbarHostState` (`:common`) is a `CompositionLocal<SnackbarHostState>` provided once by `ZplexAppShell`, which hosts a single `SnackbarHost` over the nav shell. Every screen's one-shot `ShowMessage` event calls `LocalSnackbarHostState.current` + `scope.launch { it.showSnackbar(...) }` instead of ad-hoc `Toast`s, so messages look and behave consistently app-wide.
+* **Snackbars** — `LocalSnackbarHostState` (`:core:ui`) is a `CompositionLocal<SnackbarHostState>` provided once by `ZplexAppShell`, which hosts a single `SnackbarHost` over the nav shell. Every screen's one-shot `ShowMessage` event calls `LocalSnackbarHostState.current` + `scope.launch { it.showSnackbar(...) }` instead of ad-hoc `Toast`s, so messages look and behave consistently app-wide.
 * **Navigation transitions** — `ZplexNavHost` sets a consistent slide+fade `enterTransition`/`popExitTransition` (push) and fade `exitTransition`/`popEnterTransition` (reveal) across all destinations.
 * **Haptics** — `LocalHapticFeedback` ticks on the Continue Watching long-press-to-remove gesture and on destructive confirm actions (logout, delete user, remove profile).
 * **List animations** — list rows with a stable `key` (Admin users, Downloads, History, Profiles, Search results, Home rails) apply `Modifier.animateItem()` for smooth insert/remove/reorder.
@@ -175,33 +192,33 @@ The `zechs.zplex.ui.shell` package hosts the Compose navigation shell for the re
 
 ### Home
 
-The `:feature-home` `home` package renders the Emby-style home screen in Compose:
+The `:feature:home:impl` `home` package renders the Emby-style home screen in Compose:
 
 * `HomeViewModel` (MVI) — loads Continue Watching (`MeRepository`, enriched with movie/show details for titles and backdrops) in parallel with the latest movies/shows rails (offline-first via `CatalogCacheRepository`), combining them into sealed `HomeRow`s. Pull-to-refresh re-subscribes the catalog flows and reloads Continue Watching; dismissing a resumed title is optimistic with rollback on failure.
-* `HomeScreen` — a `PullToRefreshBox` over a `LazyColumn` with a hero carousel (`HorizontalPager`), a Continue Watching rail (per-item progress bar, long-press to remove), and poster rails. Card widths adapt to the window width; images load with Coil. Loading/empty/error use the shared `:common` state composables.
+* `HomeScreen` — a `PullToRefreshBox` over a `LazyColumn` with a hero carousel (`HorizontalPager`), a Continue Watching rail (per-item progress bar, long-press to remove), and poster rails. Card widths adapt to the window width; images load with Coil. Loading/empty/error use the shared `:core:ui` state composables.
 
 ---
 
 ### Browse (Movies & Shows)
 
-The `:feature-movies` `browse` package hosts one generic, `MediaType`-parameterised browse feature reused by both the Movies and Shows destinations:
+The `:feature:library:impl` `browse` package hosts one generic, `MediaType`-parameterised browse feature reused by both the Movies and Shows destinations:
 
-* **Paging3 data layer (`:zplex-api`)** — `MediaListPagingSource` wraps the page-numbered `movies`/`tvShows` endpoints (`PaginatedResponse` → `PagingSource`, stopping when `pageNumber >= pageCount`). `FilterQuery` holds the selected genre/rating/studio/year selections and renders them to the backend `filterBy` grammar. `BrowsePrefsStore` (Preferences DataStore) persists the sort, order, and filter selection per `MediaType`.
+* **Paging3 data layer (`:core:data`)** — `MediaListPagingSource` wraps the page-numbered `movies`/`tvShows` endpoints (`PaginatedResponse` → `PagingSource`, stopping when `pageNumber >= pageCount`). `FilterQuery` holds the selected genre/rating/studio/year selections and renders them to the backend `filterBy` grammar. `BrowsePrefsStore` (`:core:datastore`) persists the sort, order, and filter selection per `MediaType`.
 * **`BrowseViewModel` (MVI)** — an abstract base driving a `cachedIn` `Pager` flow off a sort/order/filter query `StateFlow`; changing the sort or filter re-issues the pager. Filter chip sections are derived from the cached server `ConfigResponse`. `MoviesBrowseViewModel`/`ShowsBrowseViewModel` supply the matching repository. Selections are restored from `BrowsePrefsStore` on start and saved on every change.
-* **`BrowseScreen`** — a `LazyVerticalGrid` of poster cards (rating badge, Coil images) whose column count adapts to the window width (3–6 columns). A toolbar exposes a sort menu (field + asc/desc toggle) and a filter button (with active-count badge) opening a `ModalBottomSheet` of `FilterChip` sections. A draggable fast-scroll thumb rides the grid. On tablet-width windows (`≥ 840dp`) it becomes a list-detail two-pane, with a poster grid beside a live detail preview pane; narrower windows navigate to the detail route on tap. Paging load/empty/error states use the shared `:common` composables. Both the Movies and Shows destinations reuse this generic implementation via `MoviesBrowseRoute`/`ShowsBrowseRoute`.
+* **`BrowseScreen`** — a `LazyVerticalGrid` of poster cards (rating badge, Coil images) whose column count adapts to the window width (3–6 columns). A toolbar exposes a sort menu (field + asc/desc toggle) and a filter button (with active-count badge) opening a `ModalBottomSheet` of `FilterChip` sections. A draggable fast-scroll thumb rides the grid. On tablet-width windows (`≥ 840dp`) it becomes a list-detail two-pane, with a poster grid beside a live detail preview pane supplied by the app; narrower windows navigate to the detail route on tap. Paging load/empty/error states use the shared `:core:ui` composables. Both the Movies and Shows destinations reuse this generic implementation via `MoviesBrowseRoute`/`ShowsBrowseRoute`.
 
 ### Detail
 
-The `:feature-movies` `detail` package hosts a single `MediaType`-parameterised detail screen (`DetailRoute`/`DetailScreen`) reused for both movies and shows, standalone (full-screen from the browse/home tap) or embedded in the browse two-pane:
+The `:feature:detail:impl` `detail` package hosts a single `MediaType`-parameterised detail screen (`DetailRoute`/`DetailScreen`) reused for both movies and shows, standalone (full-screen from the browse/home tap) or embedded in the browse two-pane:
 
 * **`MediaDetailViewModel` (MVI)** — parallel-loads watchlist, played, continue-watching, and playlist state alongside the `MovieDetails`/`TvShowDetails` fetch. It derives the header (logo/backdrop/poster + meta line), resume progress (from the matching continue-watching entry), the playable file, and watchlist/played toggles. Actions (`Play`, `ToggleWatchlist`, `TogglePlayed`, `OpenTrailer`, `Download`, playlist add/create) drive optimistic state with rollback; one-shot events navigate to the player, open trailers, or toast messages. For shows it additionally loads seasons (`GET /api/tvshows/{tmdbId}/seasons`), the latest season's episodes, and computes the resume/next-up episode; `SelectSeason` lazily fetches a season's episodes, and `ToggleEpisodePlayed` marks per-episode played state (`seasonNumber`/`episodeNumber`) optimistically.
-* **`DetailScreen`** — a scrolling backdrop-led layout with a title logo, a Palette-derived accent colour (`rememberAccentColor`), meta chips, a resume progress bar, a prominent Play/Resume button plus watchlist/played/playlist/trailer/download action icons, tagline, overview, director, and accent-tinted genre/studio/collection chips, followed by cast and crew rails. For shows, an episodes section adds a season dropdown, a Play/Resume next-up button, and per-episode rows (still image with play overlay, title, overview, resume progress bar, and a watched toggle). A `ModalBottomSheet` playlist picker adds the title to an existing or newly created playlist. Loading/error states use the shared `:common` composables.
+* **`DetailScreen`** — a scrolling backdrop-led layout with a title logo, a Palette-derived accent colour (`rememberAccentColor`), meta chips, a resume progress bar, a prominent Play/Resume button plus watchlist/played/playlist/trailer/download action icons, tagline, overview, director, and accent-tinted genre/studio/collection chips, followed by cast and crew rails. For shows, an episodes section adds a season dropdown, a Play/Resume next-up button, and per-episode rows (still image with play overlay, title, overview, resume progress bar, and a watched toggle). A `ModalBottomSheet` playlist picker adds the title to an existing or newly created playlist. Loading/error states use the shared `:core:ui` composables.
 
 ---
 
 ### Player (libmpv)
 
-The `:feature-player` module hosts a full-screen libmpv `PlayerActivity` (reusing the `:mpv` `MPVView`), launched by an `Intent` carrying a `PlayerArgs` payload (`:common`) — an ordered playlist of `PlayerItem`s (fileId, tmdbId, show/movie, title, S/E), a start index, and a resume position. The detail screen builds the playlist (the whole season from the chosen episode, for auto-advance) and hands it to the shell, which starts the activity.
+The `:feature:player:impl` module hosts a full-screen libmpv `PlayerActivity` (reusing the `:mpv` `MPVView`), launched by an `Intent` carrying a `PlayerArgs` payload (`:core:player`) — an ordered playlist of `PlayerItem`s (fileId, tmdbId, show/movie, title, S/E), a start index, and a resume position. The detail screen builds the playlist (the whole season from the chosen episode, for auto-advance) and hands it to the shell, which starts the activity.
 
 * **`PlayerViewModel`** — resolves the playable URL through the stream-grant flow: it reads the cached `streamingHost` (`ConfigStorage`) and calls `StreamRepository.getStreamUrl(fileId, host)`, returning the worker URL plus the short-lived JWT grant.
 * **`PlayerActivity`** — hosts `MPVView` under a Compose overlay (`AndroidView`). It sets `http-header-fields: Authorization: Bearer {grant}` before `loadfile`, drives the mpv `EventObserver`, and surfaces state to Compose via a `PlayerHudState`. Controls include play/pause, ±10s skip, a scrubber, playback speed, audio/subtitle track pickers, aspect-ratio cycle, and Picture-in-Picture (button + `onUserLeaveHint`). Gestures: single-tap toggles controls, double-tap left/right seeks ∓10s, and vertical drags adjust brightness (left) / volume (right). Per-show audio/subtitle language choices persist via `PlayerPrefsStore` (Preferences DataStore) and re-apply on load. Direct-play only: if mpv reaches end-of-file without ever starting playback (no `PLAYBACK_RESTART`), the player shows a clear "format isn't supported on this device" message instead of transcoding.
@@ -211,11 +228,12 @@ The `:feature-player` module hosts a full-screen libmpv `PlayerActivity` (reusin
 
 ### Search
 
-The `:feature-search` module adds a **Search** top-level tab. `SearchViewModel` (MVI) loads the day's searchable catalog once from `GET /api/suggestion/search` (`SuggestionsRepository.searchSuggestions()` → `SearchSuggestion(tmdbId, title, type)`), then filters it locally against a **300 ms-debounced** query flow. `SearchScreen` shows a search field with a clear button; an empty query lists the catalog under a "Suggested" header, a matching query renders the result rows, and a non-matching query shows an empty state. Tapping a row navigates to the shared detail destination (`mediaType`/`tmdbId`). The backend exposes no title query, so search operates over the returned suggestion set rather than the full library.
+The `:feature:search:impl` module adds a **Search** top-level tab. `SearchViewModel` (MVI) loads the day's searchable catalog once from `GET /api/suggestion/search` (`SuggestionsRepository.searchSuggestions()` → `SearchSuggestion(tmdbId, title, type)`), then filters it locally against a **300 ms-debounced** query flow. `SearchScreen` shows a search field with a clear button; an empty query lists the catalog under a "Suggested" header, a matching query renders the result rows, and a non-matching query shows an empty state. Tapping a row navigates to the shared detail destination (`mediaType`/`tmdbId`). The backend exposes no title query, so search operates over the returned suggestion set rather than the full library.
 
-## API Wiring (`:zplex-api`)
+## Core Data and API Wiring
 
-The `:zplex-api` module hosts Retrofit interfaces and repositories for the backend:
+`:core:network` owns Retrofit interfaces and HTTP/JSON configuration; `:core:data` owns
+repositories, paging, and cache orchestration:
 
 * **Movies** — `MovieApi`/`MoviesRepository`: browse, latest, and `GET /api/movie/{tmdbId}` details (`MovieDetails`).
 * **TV Shows** — `TvShowApi`/`TvShowsRepository`: browse, latest, `GET /api/tvshows/{tmdbId}` details (`TvShowDetails`), `GET /api/tvshows/{tmdbId}/seasons` (`Season`), and `GET /api/tvshows/{tmdbId}/seasons/{seasonId}` episodes (`Episode`).
@@ -237,11 +255,11 @@ Catalog rails and server config are cached for offline use with a stale-while-re
 
 * **Room `catalog-cache`** — `CatalogCacheDatabase`/`CatalogCacheDao` store `CatalogItemEntity` rows keyed by a `cacheKey`. `CatalogCacheRepository` exposes SWR `Flow`s for latest movies/shows: cached rows emit first, then the network revalidates when online and the cache is stale (`> 15 min`).
 * **Config DataStore** — `ConfigStore` persists the `ConfigResponse` (filters + streaming host) via Preferences DataStore; `ConfigRepository` saves on each successful fetch and exposes `cachedConfig` for offline reads.
-* **SWR helper** — `networkBoundResource` (in `:common`) emits `CacheResource.Loading/Success/Error`, driven by `ConnectivityObserver` for the online check.
+* **SWR helper** — `networkBoundResource` (in `:core:data`) emits `CacheResource.Loading/Success/Error`, driven by `ConnectivityObserver` (`:core:common`) for the online check.
 
 ### Offline downloads
 
-The `:zplex-api` module hosts the download engine that fetches the **original file** (never re-encoded) to internal app storage:
+The `:core:download` module hosts the download engine that fetches the **original file** (never re-encoded) to internal app storage; Room schemas and DAOs live in `:core:database`:
 
 * **Room `downloads`** — `DownloadsDatabase`/`DownloadDao` persist a `DownloadEntity` per item (stable `id` = `movie_<tmdbId>` or `show_<tmdbId>_s<season>_e<episode>`) tracking `status` (`QUEUED/RUNNING/PAUSED/COMPLETED/FAILED`), `downloadedBytes`/`totalBytes`, `filePath`, and media metadata. `DownloadRepository` exposes `observeDownloads()`, `enqueue()`, `pause()`, `resume()`, `cancel()`, and `delete()`.
 * **`MediaDownloadWorker`** — a WorkManager `CoroutineWorker` (unique work keyed by download `id`) that requests a fresh stream grant, streams `{streamingHost}/api/stream/{fileId}` with a `Bearer` token to `filesDir/zplex-downloads/<id>.part`, then renames to `<id>` on completion. It runs as a foreground service (`dataSync`) with a progress notification carrying **Pause**/**Cancel** actions handled by `DownloadControlReceiver`.
@@ -250,25 +268,25 @@ The `:zplex-api` module hosts the download engine that fetches the **original fi
 
 ### Downloads UI & offline playback
 
-The `:feature-downloads` Compose module renders the **Downloads** top-level tab. `DownloadsViewModel` (MVI) observes `DownloadRepository.observeDownloads()`; `DownloadsScreen` lists each item with title/subtitle, a progress bar for active/paused transfers, a status line (queued, bytes, paused, size, or error), and total storage used in the app bar. Row actions map to the engine: **Pause/Cancel** while running, **Resume/Cancel** when paused or queued, **Retry/Delete** on failure, and **Play/Delete** once completed.
+The `:feature:offline:impl` Compose module renders the **Downloads** top-level tab. `DownloadsViewModel` (MVI) observes `DownloadRepository.observeDownloads()` and maps database entities into the API module's `DownloadItem` model; `DownloadsScreen` lists each item with title/subtitle, a progress bar for active/paused transfers, a status line (queued, bytes, paused, size, or error), and total storage used in the app bar. Row actions map to the engine: **Pause/Cancel** while running, **Resume/Cancel** when paused or queued, **Retry/Delete** on failure, and **Play/Delete** once completed.
 
 * **Download trigger** — the detail screen's *Download* action enqueues a `DownloadRequest` (the movie's playable file, or a show's next-up/first-available episode) via `DownloadRepository`.
 * **Offline playback** — `PlayerViewModel.resolveStream()` first checks `DownloadRepository.completedFile(fileId)`; if a finished local file exists it plays that path directly (no grant, no network), otherwise it falls back to a stream grant. This makes downloaded titles play automatically whether or not the device is online.
 
 ### Account / Settings
 
-The `:feature-settings` Compose module renders the **Account** top-level tab (`AccountViewModel`/`AccountScreen`, MVI):
+The `:feature:settings:impl` module renders the **Account** top-level tab (`AccountViewModel`/`AccountScreen`, MVI):
 
 * **Profile** — name, `@username`, and an "Adult content enabled" flag read from `UserStorage.userFlow()`.
 * **Capabilities** — the user's own `capabilities: List<Int>` resolved to labels via `ConfigStorage.getCapabilities()` (the server-driven `Capability{id,label,description}` catalog), rendered as chips. There's no self-service endpoint for a user's own library/rating access (`allowedLibraries`/`maxRatingRank`/`allowUnrated` are only returned by the admin-only user list), so non-admins see capabilities only — full access details are visible to admins via the Admin screen.
-* **Theme** — a `SingleChoiceSegmentedButtonRow` (System/Light/Dark) backed by `ThemePrefsStore` (`:common`, Preferences DataStore). `ZplexAppShell` collects the same store via a small `ThemeViewModel` and passes `darkTheme` to `ZplexTheme`, so the toggle applies instantly app-wide.
+* **Theme** — a `SingleChoiceSegmentedButtonRow` (System/Light/Dark) backed by `ThemePrefsStore` (`:core:datastore`, Preferences DataStore). `ZplexAppShell` collects the same store via a small `ThemeViewModel` and passes `darkTheme` to `ZplexTheme`, so the toggle applies instantly app-wide.
 * **Server info** — the configured `streamingHost` and the app's `versionName` (read from `PackageManager` at runtime, avoiding a cross-module `BuildConfig` dependency).
 * **Logout** — confirm dialog clears `SessionStorage`/`UserStorage`; `MainActivity`'s reactive `AuthState` collector then flips back to the legacy login flow automatically.
 * **Hub rows** — Watch history, Admin (only shown when the user holds the `UPDATE_USERS_CAPABILITIES` capability), Switch profile, and Kids mode navigate to shared routes.
 
 ### Profile switch
 
-`SavedAccountsStore` (`:zplex-api`, DataStore + kotlinx.serialization) keeps every
+`SavedAccountsStore` (`:core:datastore`, DataStore + kotlinx.serialization) keeps every
 account that has ever logged in on the device (`SavedAccount{username, firstName,
 lastName, accessToken, refreshToken, capabilities, isAdult, tokenType}`);
 `LoginViewModel` upserts into it on every successful login. `AccountSwitchRepository` exposes:
@@ -277,19 +295,19 @@ lastName, accessToken, refreshToken, capabilities, isAdult, tokenType}`);
 * `addAccount()` — clears the *active* session only (kept in the saved list) so a different account can log in without losing the others.
 * `removeAccount(username)` — drops a saved account, also clearing the active session if it was the one removed.
 
-The `:feature-settings` `profiles` package (`ProfilesScreen`, reached from the Account hub's *Switch profile* row) lists saved accounts with the active one checked, tap-to-switch, per-account remove (confirm dialog), and an *Add account* action (confirm dialog, since it signs the current profile out).
+The `:feature:account:impl` `profiles` package (`ProfilesScreen`, reached from the Account hub's *Switch profile* row) lists saved accounts with the active one checked, tap-to-switch, per-account remove (confirm dialog), and an *Add account* action (confirm dialog, since it signs the current profile out).
 
 ### Kids mode
 
-`KidsModeStore` (`:common`, DataStore) holds an `isEnabled` flag and a **hashed** (SHA-256, never plaintext) 4-digit exit PIN. The Account hub's *Kids mode* row opens `:feature-settings`'s `kids` package (`KidsModeSetupScreen`): the first time it's enabled it prompts to set the PIN (enter + confirm); afterwards enabling reuses the stored PIN. `ZplexAppShell` collects `KidsModeViewModel.isEnabled` and, while true, narrows the navigation suite to **Home/Movies/Shows only** and overlays a lock icon that prompts for the PIN to disable kids mode again. Content itself is already scoped to the profile's rating ceiling server-side (see Admin's access section above) — kids mode only simplifies the client navigation and adds the exit PIN.
+`KidsModeStore` (`:core:datastore`) holds an `isEnabled` flag and a **hashed** (SHA-256, never plaintext) 4-digit exit PIN. The Account hub's *Kids mode* row opens `:feature:account:impl`'s `kids` package (`KidsModeSetupScreen`): the first time it's enabled it prompts to set the PIN (enter + confirm); afterwards enabling reuses the stored PIN. `ZplexAppShell` collects `KidsModeViewModel.isEnabled` and, while true, narrows the navigation suite to **Home/Movies/Shows only** and overlays a lock icon that prompts for the PIN to disable kids mode again. Content itself is already scoped to the profile's rating ceiling server-side (see Admin's access section above) — kids mode only simplifies the client navigation and adds the exit PIN.
 
 ### Watch history
 
-The `:feature-settings` `history` package (`HistoryViewModel`/`HistoryScreen`, reached from the Account hub's *Watch history* row) loads `GET /api/me/history` — the same `ContinueWatchingItem` rows as Continue Watching, but the *full* history rather than only in-progress titles — and enriches each with a title/poster via `MoviesRepository`/`TvShowsRepository` (mirroring `HomeViewModel`'s Continue Watching enrichment). Each row shows a poster, title, episode subtitle for shows, and a progress bar; the trailing close icon clears the item optimistically via `MeRepository.dismissContinueWatching(id)` (the same endpoint that dismisses a Continue Watching card, since history and continue-watching share the underlying `watch_progress` row).
+The `:feature:settings:impl` `history` package (`HistoryViewModel`/`HistoryScreen`, reached from the Account hub's *Watch history* row) loads `GET /api/me/history` — the same `ContinueWatchingItem` rows as Continue Watching, but the *full* history rather than only in-progress titles — and enriches each with a title/poster via `MoviesRepository`/`TvShowsRepository` (mirroring `HomeViewModel`'s Continue Watching enrichment). Each row shows a poster, title, episode subtitle for shows, and a progress bar; the trailing close icon clears the item optimistically via `MeRepository.dismissContinueWatching(id)` (the same endpoint that dismisses a Continue Watching card, since history and continue-watching share the underlying `watch_progress` row).
 
 ### Admin
 
-The `:feature-admin` Compose module implements the Account hub's **Admin** entry (`GET /api/auth/admin/users` and friends):
+The `:feature:admin:impl` Compose module implements the Account hub's **Admin** entry (`GET /api/auth/admin/users` and friends):
 
 * **User list** (`AdminUsersScreen`) — every account with an "Admin" badge for `UPDATE_USERS_CAPABILITIES` holders, a delete action (confirm dialog), and tap-through to the edit screen.
 * **Edit screen** (`AdminEditScreen`, route `admin/{username}`) — capability checkboxes (labels from `ConfigStorage.getCapabilities()`), library access chips (`Movies`/`Shows`, ids 1/2 mirroring the backend's `Library` enum) and a rating-ceiling chip row (mirroring `RatingRank` 1-5, plus a "No ceiling" value), an "allow unrated" switch, and a blacklist manager. Saving calls `updateCapabilities` + `updateAccess` together.

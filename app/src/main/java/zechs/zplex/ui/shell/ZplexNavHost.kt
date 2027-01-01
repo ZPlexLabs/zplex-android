@@ -8,6 +8,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -64,7 +65,17 @@ fun ZplexNavHost(
                 onOpenDetail = { mediaType, tmdbId ->
                     navController.navigate(ZplexRoutes.detail(mediaType.name.lowercase(), tmdbId))
                 },
-                onOpenPlayer = { args -> context.startActivity(PlayerActivity.newIntent(context, args)) }
+                onOpenPlayer = { args -> context.startActivity(PlayerActivity.newIntent(context, args)) },
+                detailContent = { mediaType, tmdbId, onOpenPlayer ->
+                    DetailRoute(
+                        mediaType = mediaType,
+                        tmdbId = tmdbId,
+                        onPlay = onOpenPlayer,
+                        onBack = {},
+                        embedded = true,
+                        viewModel = hiltViewModel(key = "detail_${mediaType.name}_${tmdbId}")
+                    )
+                }
             )
         }
         composable(TopLevelDestination.SHOWS.route) {
@@ -72,7 +83,17 @@ fun ZplexNavHost(
                 onOpenDetail = { mediaType, tmdbId ->
                     navController.navigate(ZplexRoutes.detail(mediaType.name.lowercase(), tmdbId))
                 },
-                onOpenPlayer = { args -> context.startActivity(PlayerActivity.newIntent(context, args)) }
+                onOpenPlayer = { args -> context.startActivity(PlayerActivity.newIntent(context, args)) },
+                detailContent = { mediaType, tmdbId, onOpenPlayer ->
+                    DetailRoute(
+                        mediaType = mediaType,
+                        tmdbId = tmdbId,
+                        onPlay = onOpenPlayer,
+                        onBack = {},
+                        embedded = true,
+                        viewModel = hiltViewModel(key = "detail_${mediaType.name}_${tmdbId}")
+                    )
+                }
             )
         }
         composable(TopLevelDestination.SEARCH.route) {
