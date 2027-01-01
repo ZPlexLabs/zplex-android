@@ -6,15 +6,18 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import com.squareup.moshi.Moshi
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import zechs.zplex.zplex_api.data.browse.FilterQuery
 import zechs.zplex.zplex_api.data.remote.api.enums.MediaType
 import zechs.zplex.zplex_api.data.remote.api.enums.OrderBy
 import zechs.zplex.zplex_api.data.remote.api.enums.SortBy
 import javax.inject.Inject
+import javax.inject.Named
 import javax.inject.Singleton
 
 private val Context.browseDataStore: DataStore<Preferences> by preferencesDataStore(
@@ -31,10 +34,8 @@ data class BrowsePreferences(
 @Singleton
 class BrowsePrefsStore @Inject constructor(
     @param:ApplicationContext private val context: Context,
-    moshi: Moshi
+    @Named("networkJson") private val json: Json
 ) {
-    private val filterAdapter = moshi.adapter(FilterQuery::class.java)
-
     fun preferences(mediaType: MediaType): Flow<BrowsePreferences> =
         context.browseDataStore.data.map { prefs ->
             BrowsePreferences(
@@ -43,7 +44,7 @@ class BrowsePrefsStore @Inject constructor(
                 orderBy = prefs[orderKey(mediaType)]?.let { runCatching { OrderBy.valueOf(it) }.getOrNull() }
                     ?: OrderBy.DESC,
                 filter = prefs[filterKey(mediaType)]
-                    ?.let { runCatching { filterAdapter.fromJson(it) }.getOrNull() }
+                    ?.let { runCatching { json.decodeFromString<FilterQuery>(it) }.getOrNull() }
                     ?: FilterQuery()
             )
         }
@@ -52,7 +53,7 @@ class BrowsePrefsStore @Inject constructor(
         context.browseDataStore.edit { prefs ->
             prefs[sortKey(mediaType)] = preferences.sortBy.name
             prefs[orderKey(mediaType)] = preferences.orderBy.name
-            prefs[filterKey(mediaType)] = filterAdapter.toJson(preferences.filter)
+            prefs[filterKey(mediaType)] = json.encodeToString(preferences.filter)
         }
     }
 

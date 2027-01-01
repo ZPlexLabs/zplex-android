@@ -4,43 +4,43 @@ import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import com.google.gson.Gson
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.first
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import zechs.zplex.zplex_api.data.remote.api.config.model.Capability
 import zechs.zplex.zplex_api.data.remote.api.config.model.ConfigResponse
 import javax.inject.Inject
+import javax.inject.Named
 
 class ConfigStorage @Inject constructor(
     @ApplicationContext context: Context,
-    private val gson: Gson
+    @Named("storageJson") private val json: Json
 ) {
 
     private val dataStore = context.dataStore
 
     suspend fun saveConfig(config: ConfigResponse) {
         dataStore.edit {
-            it[CONFIG_KEY] = gson.toJson(config)
+            it[CONFIG_KEY] = json.encodeToString(config)
         }
     }
 
     suspend fun getConfig(): ConfigResponse? {
-        val json = dataStore.data.first()[CONFIG_KEY] ?: return null
-        return gson.fromJson(json, ConfigResponse::class.java)
+        val payload = dataStore.data.first()[CONFIG_KEY] ?: return null
+        return json.decodeFromString<ConfigResponse>(payload)
     }
 
     suspend fun saveCapabilities(capabilities: List<Capability>) {
         dataStore.edit {
-            it[CAPABILITIES_KEY] = gson.toJson(capabilities)
+            it[CAPABILITIES_KEY] = json.encodeToString(capabilities)
         }
     }
 
     suspend fun getCapabilities(): List<Capability>? {
-        val json = dataStore.data.first()[CAPABILITIES_KEY] ?: return null
-        return gson.fromJson(
-            json,
-            Array<Capability>::class.java
-        )?.toList()
+        val payload = dataStore.data.first()[CAPABILITIES_KEY] ?: return null
+        return json.decodeFromString<List<Capability>>(payload)
     }
 
     companion object {

@@ -9,4 +9,5 @@ sealed class ServerEvent {
     ) : ServerEvent()
 
     object ConnectionSuccessful : ServerEvent()
+    object RequestLocalNetworkPermission : ServerEvent()
 }

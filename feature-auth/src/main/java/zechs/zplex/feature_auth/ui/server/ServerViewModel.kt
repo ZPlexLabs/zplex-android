@@ -1,9 +1,14 @@
 package zechs.zplex.feature_auth.ui.server
 
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
 import android.util.Log
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -22,15 +27,18 @@ import zechs.zplex.feature_auth.ui.server.ServerFragment.Companion.TAG
 import zechs.zplex.zplex_api.data.local.api.ApiKeyStorage
 import java.io.IOException
 import java.net.HttpURLConnection
+import java.net.InetAddress
 import java.net.MalformedURLException
 import java.net.URL
+import java.net.UnknownHostException
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
 
 @HiltViewModel
 class ServerViewModel @Inject constructor(
     private val apiKeyStorage: ApiKeyStorage,
-    private val savedStateHandle: SavedStateHandle
+    private val savedStateHandle: SavedStateHandle,
+    @param:ApplicationContext private val context: Context
 ) : ViewModel() {
 
     companion object {
@@ -89,6 +97,16 @@ class ServerViewModel @Inject constructor(
                 val host = hostUrl.host
                 val port = portNumber
 
+                if (
+                    Build.VERSION.SDK_INT >= 37 &&
+                    isLocalNetworkHost(host) &&
+                    context.checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) !=
+                    PackageManager.PERMISSION_GRANTED
+                ) {
+                    _events.emit(ServerEvent.RequestLocalNetworkPermission)
+                    return@launch
+                }
+
                 val baseUrl = URL(protocol, host, port, "")
                 val healthUrl = URL(baseUrl, "/health")
                 Log.d(TAG, "Trying to connect to server: $healthUrl")
@@ -137,6 +155,24 @@ class ServerViewModel @Inject constructor(
         Log.d(TAG, if (connectJob == null) "No job to cancel" else "Cancelled connect job")
         connectJob?.cancel()
         _uiState.update { it.copy(isConnecting = false) }
+    }
+
+    private suspend fun isLocalNetworkHost(host: String): Boolean {
+        val normalizedHost = host.trim().removeSurrounding("[", "]").trimEnd('.')
+        if (normalizedHost.endsWith(".local", ignoreCase = true)) return true
+
+        return try {
+            withContext(Dispatchers.IO) {
+                InetAddress.getAllByName(normalizedHost).any { address ->
+                    address.isSiteLocalAddress ||
+                        address.isLinkLocalAddress ||
+                        (address.address.size == 16 &&
+                            (address.address[0].toInt() and 0xFE) == 0xFC)
+                }
+            }
+        } catch (_: UnknownHostException) {
+            false
+        }
     }
 
 }

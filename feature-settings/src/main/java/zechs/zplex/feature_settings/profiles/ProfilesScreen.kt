@@ -30,7 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import zechs.zplex.common.ui.state.ZplexEmptyState
 import zechs.zplex.common.ui.state.ZplexLoadingState
@@ -76,12 +76,11 @@ fun ProfilesScreen(
                 }
                 item {
                     ListItem(
-                        headlineContent = { Text("Add account") },
                         leadingContent = { Icon(Icons.Filled.PersonAdd, contentDescription = null) },
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { onAction(ProfilesAction.RequestAddAccount) }
-                    )
+                    ) { Text("Add account") }
                 }
             }
         }

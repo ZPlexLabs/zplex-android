@@ -46,7 +46,7 @@ Home|Library|Details
 
 * Android Studio
 * JDK 17
-* Android SDK 31+ (compileSdk 36)
+* Android SDK 31+ (compileSdk 37.1)
 * A running `zplex-api` + `zplex-stream` backend (see their READMEs) to log in against
 
 ### Local Development Setup
@@ -72,7 +72,8 @@ required env vars (see the READMEs for `zplex-api`, `zplex-stream`, and `zplex-s
 ### Build & Toolchain
 
 Multi-module build (`app` + `mpv`, `common`, `feature-*`, `zplex-api`).
-Uses **AGP 9.1.0 with its built-in Kotlin**; KSP2 is enabled (`ksp.UseKSP2=true`).
+Uses **AGP 9.3.1 with its built-in Kotlin**; the Compose and serialization plugins are
+2.4.21, and KSP2 is enabled (`ksp.UseKSP2=true`).
 Plugin and library versions are centralized in `gradle/libs.versions.toml`. The
 `build-logic` included build provides `zplex.android.library`, `zplex.compose`, and
 `zplex.hilt` convention plugins for shared module configuration.
@@ -81,22 +82,36 @@ Key pinned dependency versions (latest stable, audited):
 
 | Component | Version | Component | Version |
 |-----------|---------|-----------|---------|
-| Gradle | 9.7.0 | Hilt (Dagger) | 2.60.1 |
-| AGP | 9.1.0 | Hilt Navigation Compose | 1.2.0 |
-| KSP | 2.3.11 | OkHttp | 5.4.0 |
-| foojay resolver | 1.0.0 | Retrofit | 3.0.0 |
-| compileSdk | 36 | Gson | 2.14.0 |
-| minSdk | 31 | Moshi | 1.15.2 |
-| AppCompat | 1.8.0 | Coroutines | 1.11.0 |
-| Material | 1.14.0 | ConstraintLayout | 2.2.2 |
-| Navigation | 2.9.7 | Room | 2.8.4 |
-| Lifecycle | 2.10.0 | WorkManager | 2.11.2 |
-| Media | 1.8.0 | Coil | 2.7.0 |
-| core-ktx | 1.18.0 | | |
+| Gradle | 9.7.0 | AGP | 9.3.1 |
+| Kotlin Compose/serialization plugins | 2.4.21 | KSP | 2.3.16 |
+| Hilt (Dagger) | 2.61 | AndroidX Hilt Compose | 1.4.0 |
+| Compose BOM | 2026.12.00 | Material 3 | 1.5.0 |
+| compileSdk | 37.1 | targetSdk | 37 |
+| minSdk | 31 | kotlinx.serialization | 1.13.0 |
+| Coil | 3.7.0 | OkHttp | 5.5.1 |
+| Retrofit | 3.0.0 | AndroidX Core | 1.20.0 |
+| Room | 2.8.5 | DataStore | 1.3.0 |
+| Lifecycle | 2.11.1 | WorkManager | 2.12.0 |
 
-> **Held back deliberately:** `androidx.core[-ktx]` (1.18.0) is kept at its newest
-> `compileSdk 36`-compatible release. The latest (`core-ktx 1.19.0`) requires
-> `compileSdk 37`; that bump is deferred to a later milestone.
+`compileSdk` uses Android 17 QPR1 (API 37.1), required by the selected Compose
+artifacts; the app targets API 37 and retains `minSdk` 31.
+
+### Android 17 (API 37) behavior review
+
+* **Local network access:** API 37 requires `ACCESS_LOCAL_NETWORK` for LAN
+  connections. The permission is requested only when the configured server host
+  resolves to a local address or uses `.local`; denial is shown as an error.
+  Public server hosts do not trigger this prompt.
+* **Other target changes:** the app has no SMS/OTP integration or `MessageQueue`
+  private-field reflection, and no app-side reflection or JNI code that changes
+  `static final` fields was found. PIN entry uses secure text fields for the physical-keyboard password
+  privacy behavior. No app-specific ECH policy is configured.
+* **Runtime validation:** this issue was build-verified only. The existing Stage
+  device pass targets Android 13, so it cannot validate API 37-only behavior such
+  as the local-network permission prompt or Android 17 memory limits.
+
+Roboto Flex is bundled as the shared variable font (including its `slnt` axis).
+Its SIL Open Font License is retained in `common/src/main/assets/robotoflex/OFL.txt`.
 
 Build timings on the WSL2 development machine (warm daemon and dependency cache):
 
@@ -210,7 +225,11 @@ The `:zplex-api` module hosts Retrofit interfaces and repositories for the backe
 * **Playlists** — `PlaylistApi`/`PlaylistRepository`: list/create/rename/delete playlists and add/remove/reorder items under `/api/me/playlists/*`.
 * **Admin** — `AdminApi`/`AdminRepository`: list users, update capabilities/access, delete users, and manage per-user blacklists under `/api/auth/admin/*` (requires the `UPDATE_USERS_CAPABILITIES` capability).
 
-Shared credit models (`IdNamePair`, `Cast`, `Crew`, `Studio`) live under `data.remote.api.media`. Snake_case JSON fields are mapped with Moshi `@Json` names.
+Shared credit models (`IdNamePair`, `Cast`, `Crew`, `Studio`) live under
+`data.remote.api.media`. Snake_case JSON fields use kotlinx.serialization
+`@SerialName` names. Retrofit responses use the network `Json` configuration;
+DataStore serializers use a storage configuration that preserves explicit nulls
+to retain the previous local-storage behavior.
 
 ### Offline cache
 
@@ -249,7 +268,10 @@ The `:feature-settings` Compose module renders the **Account** top-level tab (`A
 
 ### Profile switch
 
-`SavedAccountsStore` (`:zplex-api`, DataStore + Gson) keeps every account that has ever logged in on the device (`SavedAccount{username, firstName, lastName, accessToken, refreshToken, capabilities, isAdult, tokenType}`); `LoginViewModel` upserts into it on every successful login. `AccountSwitchRepository` exposes:
+`SavedAccountsStore` (`:zplex-api`, DataStore + kotlinx.serialization) keeps every
+account that has ever logged in on the device (`SavedAccount{username, firstName,
+lastName, accessToken, refreshToken, capabilities, isAdult, tokenType}`);
+`LoginViewModel` upserts into it on every successful login. `AccountSwitchRepository` exposes:
 
 * `switchTo(account)` — writes the saved tokens/profile straight into `SessionStorage`/`UserStorage`, flipping `MainActivity`'s reactive `AuthState` to that account instantly, with no network round-trip.
 * `addAccount()` — clears the *active* session only (kept in the saved list) so a different account can log in without losing the others.

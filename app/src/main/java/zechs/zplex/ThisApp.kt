@@ -1,35 +1,41 @@
 package zechs.zplex
 
+import android.content.Context
 import android.app.Application
-import coil.ImageLoader
-import coil.ImageLoaderFactory
-import coil.disk.DiskCache
-import coil.memory.MemoryCache
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
+import coil3.disk.DiskCache
+import coil3.memory.MemoryCache
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import coil3.request.crossfade
 import dagger.hilt.android.HiltAndroidApp
+import okio.Path.Companion.toOkioPath
 import okhttp3.OkHttpClient
 import zechs.zplex.utils.CrashHandler
 import javax.inject.Inject
 import javax.inject.Named
 
 @HiltAndroidApp
-class ThisApp : Application(), ImageLoaderFactory {
+class ThisApp : Application(), SingletonImageLoader.Factory {
     var indexServiceExecuted = false
 
     @Inject
     @Named("OkHttpClient")
     lateinit var okHttpClient: OkHttpClient
 
-    override fun newImageLoader(): ImageLoader {
-        return ImageLoader.Builder(this)
-            .okHttpClient(okHttpClient)
+    override fun newImageLoader(context: Context): ImageLoader {
+        return ImageLoader.Builder(context)
+            .components {
+                add(OkHttpNetworkFetcherFactory(callFactory = { okHttpClient }))
+            }
             .memoryCache {
-                MemoryCache.Builder(this)
-                    .maxSizePercent(0.25)
+                MemoryCache.Builder()
+                    .maxSizePercent(context, 0.25)
                     .build()
             }
             .diskCache {
                 DiskCache.Builder()
-                    .directory(cacheDir.resolve("image_cache"))
+                    .directory(context.cacheDir.resolve("image_cache").toOkioPath())
                     .maxSizePercent(0.10)
                     .build()
             }

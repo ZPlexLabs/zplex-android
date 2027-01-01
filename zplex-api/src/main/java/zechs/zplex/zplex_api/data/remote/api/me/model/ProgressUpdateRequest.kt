@@ -2,6 +2,9 @@ package zechs.zplex.zplex_api.data.remote.api.me.model
 
 import zechs.zplex.zplex_api.data.remote.api.enums.MediaType
 
+import kotlinx.serialization.Serializable
+
+@Serializable
 data class ProgressUpdateRequest(
     val mediaType: MediaType,
     val tmdbId: Int,

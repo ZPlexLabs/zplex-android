@@ -4,20 +4,22 @@ import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import com.google.gson.Gson
-import com.google.gson.reflect.TypeToken
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import javax.inject.Inject
+import javax.inject.Named
 import javax.inject.Singleton
 
 /** Multiple saved sessions for on-device profile switching (add/remove account without full re-login). */
 @Singleton
 class SavedAccountsStore @Inject constructor(
     @ApplicationContext context: Context,
-    private val gson: Gson
+    @Named("storageJson") private val json: Json
 ) {
 
     private val dataStore = context.savedAccountsDataStore
@@ -30,22 +32,21 @@ class SavedAccountsStore @Inject constructor(
         dataStore.edit { prefs ->
             val accounts = readAccounts(prefs[ACCOUNTS_KEY])
                 .filterNot { it.username == account.username } + account
-            prefs[ACCOUNTS_KEY] = gson.toJson(accounts)
+            prefs[ACCOUNTS_KEY] = json.encodeToString(accounts)
         }
     }
 
     suspend fun remove(username: String) {
         dataStore.edit { prefs ->
             val accounts = readAccounts(prefs[ACCOUNTS_KEY]).filterNot { it.username == username }
-            prefs[ACCOUNTS_KEY] = gson.toJson(accounts)
+            prefs[ACCOUNTS_KEY] = json.encodeToString(accounts)
         }
     }
 
     private fun readAccounts(json: String?): List<SavedAccount> {
         if (json.isNullOrBlank()) return emptyList()
-        val type = object : TypeToken<List<SavedAccount>>() {}.type
         return try {
-            gson.fromJson(json, type) ?: emptyList()
+            this.json.decodeFromString<List<SavedAccount>>(json)
         } catch (e: Exception) {
             emptyList()
         }

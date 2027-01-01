@@ -1,13 +1,11 @@
 package zechs.zplex.common.di
 
-import com.google.gson.Gson
-import com.google.gson.GsonBuilder
-import com.squareup.moshi.Moshi
-import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import kotlinx.serialization.json.Json
+import javax.inject.Named
 import javax.inject.Singleton
 
 @Module
@@ -16,18 +14,19 @@ object JsonModule {
 
     @Provides
     @Singleton
-    fun provideMoshi(): Moshi {
-        return Moshi.Builder()
-            .add(KotlinJsonAdapterFactory())
-            .build()
+    @Named("networkJson")
+    fun provideNetworkJson(): Json = Json {
+        encodeDefaults = true
+        explicitNulls = false
+        ignoreUnknownKeys = true
     }
 
-    @Singleton
     @Provides
-    fun provideGson(): Gson {
-        return GsonBuilder()
-            .serializeNulls()
-            .create()
+    @Singleton
+    @Named("storageJson")
+    fun provideStorageJson(): Json = Json {
+        encodeDefaults = true
+        explicitNulls = true
+        ignoreUnknownKeys = true
     }
-
 }

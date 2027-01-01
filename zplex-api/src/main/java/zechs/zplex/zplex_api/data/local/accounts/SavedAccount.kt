@@ -1,5 +1,8 @@
 package zechs.zplex.zplex_api.data.local.accounts
 
+import kotlinx.serialization.Serializable
+
+@Serializable
 data class SavedAccount(
     val username: String,
     val firstName: String,

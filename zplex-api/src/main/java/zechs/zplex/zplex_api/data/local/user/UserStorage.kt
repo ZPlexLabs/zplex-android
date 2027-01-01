@@ -5,17 +5,20 @@ import android.util.Log
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import com.google.gson.Gson
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import javax.inject.Inject
+import javax.inject.Named
 
 class UserStorage @Inject constructor(
     @ApplicationContext context: Context,
-    private val gson: Gson
+    @Named("storageJson") private val json: Json
 ) {
 
     private val dataStore = context.dataStore
@@ -31,7 +34,7 @@ class UserStorage @Inject constructor(
                 }
 
                 try {
-                    val user = gson.fromJson(json, User::class.java)
+                    val user = this.json.decodeFromString<User>(json)
                     Log.d(TAG, "userFlow -> User loaded: ${user.username}")
                     user
                 } catch (e: Exception) {
@@ -44,10 +47,10 @@ class UserStorage @Inject constructor(
 
     suspend fun saveUser(user: User) {
         try {
-            val json = gson.toJson(user)
+            val payload = json.encodeToString(user)
 
             dataStore.edit {
-                it[USER_KEY] = json
+                it[USER_KEY] = payload
             }
 
             Log.d(TAG, "saveUser -> User saved: ${user.username}")
@@ -66,7 +69,7 @@ class UserStorage @Inject constructor(
                 return null
             }
 
-            val user = gson.fromJson(json, User::class.java)
+            val user = this.json.decodeFromString<User>(json)
             Log.d(TAG, "getUser -> User loaded: ${user.username}")
             user
 

@@ -12,6 +12,7 @@
     <string name="error_invalid_server">Unable to connect to the server. Please check the address and try again.</string>
     <string name="something_went_wrong_reason">Something went wrong: %1$s</string>
     <string name="error_network">A network error occurred. Please check your connection and try again.</string>
+    <string name="local_network_permission_denied">Local network access is required to connect to this server. Allow it in app settings and try again.</string>
     <string name="invalid_port_range">Port must be between 1 and 65535.</string>
     <string name="host_and_port_cannot_be_empty">Host and port cannot be empty.</string>
     <string name="login_incorrect_credentials">Incorrect username or password. Please try again.</string>

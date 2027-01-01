@@ -1,10 +1,12 @@
 package zechs.zplex.feature_auth.ui.server
 
+import android.Manifest
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
@@ -33,6 +35,15 @@ class ServerFragment : Fragment() {
     private val binding get() = _binding!!
 
     private val viewModel by activityViewModels<ServerViewModel>()
+
+    private val localNetworkPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) {
+                viewModel.onConnectClicked()
+            } else {
+                showError(R.string.local_network_permission_denied)
+            }
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -137,27 +148,37 @@ class ServerFragment : Fragment() {
                 viewModel.events.collect { event ->
                     when (event) {
                         is ServerEvent.ShowError -> {
-                            val message = if (event.args.isNotEmpty()) {
-                                getString(event.messageRes, *event.args.toTypedArray())
-                            } else {
-                                getString(event.messageRes)
-                            }
-                            MaterialAlertDialogBuilder(requireContext())
-                                .setTitle(getString(R.string.failed_to_connect))
-                                .setMessage(message)
-                                .setPositiveButton(R.string.ok) { dialog, _ ->
-                                    dialog.dismiss()
-                                }
-                                .show()
+                            showError(event.messageRes, event.args)
                         }
 
                         is ServerEvent.ConnectionSuccessful -> {
                             findNavController().navigateSafe(R.id.action_serverFragment_to_loginFragment)
                         }
+
+                        ServerEvent.RequestLocalNetworkPermission -> {
+                            localNetworkPermissionLauncher.launch(
+                                Manifest.permission.ACCESS_LOCAL_NETWORK
+                            )
+                        }
                     }
                 }
             }
         }
+    }
+
+    private fun showError(messageRes: Int, args: List<Any> = emptyList()) {
+        val message = if (args.isNotEmpty()) {
+            getString(messageRes, *args.toTypedArray())
+        } else {
+            getString(messageRes)
+        }
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(getString(R.string.failed_to_connect))
+            .setMessage(message)
+            .setPositiveButton(R.string.ok) { dialog, _ ->
+                dialog.dismiss()
+            }
+            .show()
     }
 
     override fun onDestroyView() {
