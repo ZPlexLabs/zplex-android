@@ -1,11 +1,15 @@
 *.iml
 .gradle
 gradle
+!gradle/
+gradle/*
+!gradle/libs.versions.toml
 .kotlin
 .idea
 /local.properties
 .DS_Store
 /build
+/build-logic/build/
 /captures
 .externalNativeBuild
 .cxx
